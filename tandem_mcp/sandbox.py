@@ -48,15 +48,37 @@ _TOKEN_RE = re.compile(
     r'|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|xox[baprs]-[0-9A-Za-z-]{10,}'
     r'|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|ya29\.[A-Za-z0-9_-]{20,})\b'
 )
-_ENV_ASSIGN_RE = re.compile(
-    r'(?im)^([A-Za-z_][A-Za-z0-9_]*)\s*[=:]\s*([^\s\'"#]+|"[^"\n]+"|\'[^\'\n]+\')'
-)
+_VALUE = r'''("[^"\n]+"|'[^'\n]+'|[^\s'"#]+)'''
+_VALUE_INLINE = r'''("[^"\n]*"|'[^'\n]*'|[^\s'"#),;\]}]+)'''
+_ENV_ASSIGN_RE = re.compile(r'(?m)^([ \t]*(?:export[ \t]+)?)([A-Za-z_][A-Za-z0-9_]*)([ \t]*[=:][ \t]*)' + _VALUE)
+_ENV_INLINE_RE = re.compile(r'(?<![\w.-])((?:export[ \t]+)?)([A-Z][A-Z0-9_]*)(=)' + _VALUE_INLINE)
+_QUOTED_KEY_RE = re.compile(r'(["\'])([A-Za-z_][A-Za-z0-9_-]*)\1(\s*[:=]\s*)' + _VALUE_INLINE)
 _BEARER_RE = re.compile(r'(?i)(\bBearer\s+)[A-Za-z0-9._~+/=-]{16,}')
+# A whole secret name: the name is, or ends in, one of these words (token_count and password_field do not match).
+_WHOLE_SECRET = re.compile(r'(?:^|_)(?:API_KEY|ACCESS_KEY|PRIVATE_KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PWD|CREDENTIALS)$', re.I)
 
 
-def _mask_env(m):
-    if SECRET_ENV.search(m.group(1)):
-        return m.group(1) + '=[REDACTED]'
+def _secret_name(name):
+    return bool(_WHOLE_SECRET.search(re.sub(r'(?<=[a-z0-9])(?=[A-Z])', '_', name).replace('-', '_')))
+
+
+def _mask_value(value):
+    return value[0] + '[REDACTED]' + value[0] if value[0] in '"\'' else '[REDACTED]'
+
+
+def _mask_line_start(m):
+    name = m.group(2)
+    env_style = not re.search(r'[a-z]', name)
+    if not (SECRET_ENV.search(name) if env_style else _secret_name(name)):
+        return m.group(0)
+    if ':' in m.group(3) and re.match(r'[ \t]*=', m.string[m.end():]):
+        return m.group(0)                      # `name: type = value` is code, not an assignment
+    return m.group(1) + name + m.group(3) + _mask_value(m.group(4))
+
+
+def _mask_named(m):
+    if _secret_name(m.group(2)) and '[REDACTED' not in m.group(4):
+        return m.group(0)[:m.start(4) - m.start()] + _mask_value(m.group(4))
     return m.group(0)
 
 
@@ -67,7 +89,9 @@ def redact_secrets(text):
     out = _PEM_BLOCK_RE.sub('[REDACTED_PRIVATE_KEY]', text)
     out = _TOKEN_RE.sub('[REDACTED_TOKEN]', out)
     out = _BEARER_RE.sub(r'\1[REDACTED_TOKEN]', out)
-    out = _ENV_ASSIGN_RE.sub(_mask_env, out)
+    out = _ENV_ASSIGN_RE.sub(_mask_line_start, out)
+    out = _ENV_INLINE_RE.sub(_mask_named, out)
+    out = _QUOTED_KEY_RE.sub(_mask_named, out)
     return out
 TEST_DIR = re.compile(r'^(tests?|specs?|__tests__|e2e|unit_tests|integration_tests)$', re.I)
 TEST_FILE = re.compile(r'^(?:test_.*\.py|.*_test\.(?:py|go|rs)|.*\.(?:test|spec)\.[jt]sx?|conftest\.py|pytest\.ini)$', re.I)
@@ -154,22 +178,108 @@ class SandboxError(RuntimeError):
     pass
 
 
+_KEYWORDS = {'then', 'do', 'else', 'elif', 'if', 'while', 'until', '!', '{', '}', '(', ')', 'time'}
+_IFS = re.compile(r'\$(?:IFS\b|\{IFS\})')
+
+
+def _simple_commands(part):
+    """Words of each simple command of a part: split on shell operators, redirections dropped, quotes removed,
+    $IFS read as a blank. Quotes are read the way the shell does."""
+    cmds, words, cur, quote, i, n = [], [], [], '', 0, len(part)
+    has = False                                   # a word is open (it may be empty: '')
+
+    def end_word():
+        nonlocal cur, has
+        if has:
+            words.append(''.join(cur))
+        cur, has = [], False
+
+    def end_cmd():
+        nonlocal words
+        end_word()
+        if words:
+            cmds.append(words)
+        words = []
+
+    def skip_redirect(j):
+        """After a redirection operator at j: drop its target word, return the index after it."""
+        while j < n and part[j] in ' \t':
+            j += 1
+        q = ''
+        while j < n:
+            c = part[j]
+            if q:
+                q = '' if c == q else q
+            elif c in '\'"':
+                q = c
+            elif c == '\\':
+                j += 1
+            elif c in ' \t;|&<>()\n':
+                break
+            j += 1
+        return j
+
+    while i < n:
+        c = part[i]
+        if quote:
+            if c == quote:
+                quote = ''
+            elif c == '\\' and quote == '"' and i + 1 < n and part[i + 1] in '"\\$`':
+                i += 1
+                cur.append(part[i])
+            else:
+                cur.append(c)
+        elif c in '\'"':
+            quote, has = c, True
+        elif c == '\\' and i + 1 < n:
+            i += 1
+            cur.append(part[i])
+            has = True
+        elif c in ' \t':
+            end_word()
+        elif c == '$' and _IFS.match(part, i):
+            end_word()
+            i = _IFS.match(part, i).end() - 1
+        elif c in '<>':
+            if has and ''.join(cur).isdigit():    # the 2 of 2>&1
+                cur, has = [], False
+            else:
+                end_word()
+            j = i + 1
+            while j < n and part[j] in '<>|&':
+                j += 1
+            i = skip_redirect(j) - 1
+        elif c == '&' and part[i + 1:i + 2] == '>':
+            end_word()
+            j = i + 2
+            while j < n and part[j] in '>|':
+                j += 1
+            i = skip_redirect(j) - 1
+        elif c in ';|&\n()':
+            end_cmd()
+        else:
+            cur.append(c)
+            has = True
+        i += 1
+    end_cmd()
+    return cmds
+
+
 def denied(part):
     """True when one part of a command is on the safety list."""
     if any(re.search(pattern, part) for pattern in DENY):
         return True
-    try:
-        words = shlex.split(part)
-    except ValueError:
-        words = part.split()
-    while words and _ASSIGNMENT.match(words[0]):
-        words.pop(0)
-    if not words:
-        return False
-    head = os.path.basename(words[0])
-    if head in DENY_COMMANDS:
-        return True
-    return head in WRAPPERS and bool(_DENY_NAMES.search(part))
+    for words in _simple_commands(part):
+        while words and (words[0] in _KEYWORDS or _ASSIGNMENT.match(words[0])):
+            words = words[1:]
+        if not words:
+            continue
+        head = os.path.basename(words[0])
+        if head in DENY_COMMANDS:
+            return True
+        if head in WRAPPERS and (_DENY_NAMES.search(' '.join(words)) or _DENY_NAMES.search(part)):
+            return True
+    return False
 
 
 def _system_folder(root):
@@ -192,6 +302,21 @@ def _system_folder(root):
 
 
 # the text of a command ---------------------------------------------------------------------------
+def _unquote_target(text):
+    """A redirection target as the shell reads it. A `$` or backtick stays in the text: the caller refuses it."""
+    if not any(c in text for c in '\'"\\'):
+        return text
+    if '`' in text or '$(' in text:
+        raise SandboxError('command substitution is not allowed')
+    try:
+        words = shlex.split(text, posix=True)
+    except ValueError:
+        raise SandboxError(f'unbalanced quote in a redirection target: {text[:60]}') from None
+    if len(words) != 1:
+        raise SandboxError(f'redirection target cannot be resolved: {text[:60]}')
+    return words[0]
+
+
 def split_command(command):
     """Parts of a shell command between ; && || | & and line ends, quotes respected.
     Returns (parts, redirection targets). Command substitution is refused."""
@@ -235,10 +360,20 @@ def split_command(command):
                 j += 1
             while j < n and command[j] in ' \t':
                 j += 1
-            k = j
-            while k < n and command[k] not in ' \t;|&<>\n':
+            k, q = j, ''
+            while k < n:
+                ch = command[k]
+                if q:
+                    if ch == q:
+                        q = ''
+                elif ch in '\'"':
+                    q = ch
+                elif ch == '\\' and k + 1 < n:
+                    k += 1
+                elif ch in ' \t;|&<>\n':
+                    break
                 k += 1
-            targets.append(command[j:k].strip('\'"'))
+            targets.append(_unquote_target(command[j:k]))
             cur.append(command[i:k])
             i = k
             continue
@@ -743,6 +878,11 @@ def run(command, cwd, timeout=None, jail=False, allow_net=False, strip_env=None,
                 break
             except subprocess.TimeoutExpired:
                 continue
+    if os.name == 'posix':
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)     # background children of a command that exited normally
+        except OSError:
+            pass
     ended = time.monotonic()
     reader.join(timeout=2)
     if timing is not None:

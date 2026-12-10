@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import socket
 import subprocess
 import threading
@@ -20,6 +21,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import agent, server, store, ui_test
+
+_REGRESSION_TIMEOUT_S = 60
 
 
 @dataclass
@@ -210,7 +213,7 @@ def run_host_managed(
     data = store.read_job(job_id) or {}
     state = "timeout" if timed_out else ("cancelled" if cancelled else data.get("state", "unknown"))
     receipt = _build_receipt(job_id)
-    accepted = "ACCEPTED (" in receipt or (data.get("accepted") is True)
+    accepted = state == "verified" and ("ACCEPTED (" in receipt or (data.get("accepted") is True))
 
     # Phase 3: Conditional cloud review ONLY if needed
     if (
@@ -236,7 +239,7 @@ def run_host_managed(
         data = store.read_job(job_id) or {}
         state = data.get("state", state)
         receipt = _build_receipt(job_id)
-        accepted = "ACCEPTED (" in receipt or (data.get("accepted") is True)
+        accepted = state == "verified" and ("ACCEPTED (" in receipt or (data.get("accepted") is True))
 
     # Phase 4: the local result still does not verify, so the cloud does the work itself (quality floor = direct)
     fallback_used = False
@@ -315,16 +318,30 @@ def run_targeted_repair(
     reg_results = []
     reg_passed = True
     for cmd in (regression_checks or []):
-        proc = subprocess.run(cmd, shell=True, cwd=str(ws_root), capture_output=True, text=True, timeout=60)
-        ok = proc.returncode == 0
+        proc = subprocess.Popen(cmd, shell=True, cwd=str(ws_root), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, start_new_session=True)
+        try:
+            out, err = proc.communicate(timeout=_REGRESSION_TIMEOUT_S)
+            timeout_reason = ""
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                proc.kill()
+            out, err = proc.communicate()
+            timeout_reason = f"timeout after {_REGRESSION_TIMEOUT_S}s"
+        ok = proc.returncode == 0 and not timeout_reason
         reg_passed = reg_passed and ok
-        reg_results.append({
+        entry = {
             "command": cmd,
             "returncode": proc.returncode,
             "passed": ok,
-            "stdout_tail": (proc.stdout or "")[-400:],
-            "stderr_tail": (proc.stderr or "")[-400:],
-        })
+            "stdout_tail": (out or "")[-400:],
+            "stderr_tail": (err or "")[-400:],
+        }
+        if timeout_reason:
+            entry["reason"] = timeout_reason
+        reg_results.append(entry)
     return {
         "job_id": job_id,
         "state": res.state,
@@ -597,7 +614,9 @@ def attach_and_wait(
     polls = 0
     while True:
         polls += 1
-        data = store.read_job(job_id) or {}
+        data = store.read_job(job_id)
+        if not data:
+            break                              # no such job: nothing to wait for
         state = data.get("state")
         if state and state != "running":
             break

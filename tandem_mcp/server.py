@@ -216,7 +216,7 @@ def executor_status() -> str:
     lines.append('  ' + (_caps_line(known) if known and known.get('probed') else 'not probed yet: executor_probe measures what it can do'))
     state = {True: 'loaded', False: 'not loaded', None: ''}
     lines += [f'- {m["id"]}  {state[m["loaded"]]}  {m["type"]}{" (vision)" if m.get("vision") else ""}  context {m["context"] or "unknown"}' for m in rows]
-    others = [f'{name} ({url})' for name, url in engine.servers() if url != server['url']]
+    others = [f'{name} ({url})' for name, url in engine.servers() if engine._root(url) != engine._root(server['url'])]
     if others:
         lines.append('other servers that answer (TANDEM_BASE_URL selects one): ' + ', '.join(others))
     lines.append('commands of the executor: ' + sandbox.describe_jail())
@@ -1148,7 +1148,7 @@ def _lean_receipt(job):
             f'job {job}: running, step {data.get("steps", 0)}. Call job_status({job!r}) once more.' if data else f'unknown job {job}')
     if data.get('accepted') is False:
         return _receipt(job) + '\nNOT ACCEPTED (explicitly rejected).'
-    if data.get('accepted') is not True:
+    if data.get('accepted') is not True or data.get('state') != 'verified':
         why = _proven(data)
         if why:
             after = ''
@@ -1287,7 +1287,9 @@ def _block(job, seconds):
 
 def _auto_receipt(job):
     """One line when the local model met the whole contract; otherwise only what still fails."""
-    data = store.read_job(job) or {}
+    data = store.read_job(job)
+    if not data:
+        return f'unknown job {job}'
     if data.get('kind') == 'batch':
         return _lean_batch_receipt(job)
     state = data.get('state')
@@ -1443,6 +1445,8 @@ async def auto_job_continue_tool(job_id: str, hint: str,
 
 
 async def auto_job_status_tool(job_id: str, ctx: Context | None = None) -> str | list[TextContent | ImageContent]:
+    if not store.read_job(job_id):
+        return f'unknown job {job_id}'
     await _await_job(job_id, _auto_limits()[2], ctx)
     return _with_screenshot(job_id, _auto_receipt(job_id))
 

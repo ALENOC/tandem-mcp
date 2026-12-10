@@ -14,12 +14,25 @@ const MIME = {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const HUNG_MSG = (s) => `page unresponsive: script blocked the main thread for ${s} s`;
+
+// Chromium runs in its own process group so that a renderer stuck in a loop dies with it.
+async function killChrome(chrome) {
+  try { process.kill(-chrome.pid, 'SIGKILL'); } catch (_) { try { chrome.kill('SIGKILL'); } catch (_2) {} }
+  if (chrome.exitCode === null && chrome.signalCode === null) {
+    await new Promise((r) => { chrome.once('exit', r); setTimeout(r, 2000); });
+  }
+}
+
 function serveDir(dir) {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
-      const rel = (req.url || '/').split('?')[0].replace(/^\/+/, '') || 'index.html';
-      const full = path.resolve(dir, rel);
-      if (!full.startsWith(path.resolve(dir)) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+      let clean = (req.url || '/').split('?')[0].split('#')[0];
+      try { clean = decodeURIComponent(clean); } catch (_) { clean = '\0'; }
+      const rel = clean.replace(/^\/+/, '') || 'index.html';
+      const root = path.resolve(dir);
+      const full = path.resolve(root, rel);
+      if (rel.includes('\0') || !(full === root || full.startsWith(root + path.sep)) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
         res.writeHead(404); res.end(); return;
       }
       res.writeHead(200, { 'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream' });
@@ -27,6 +40,43 @@ function serveDir(dir) {
     });
     srv.listen(0, '127.0.0.1', () => resolve(srv));
   });
+}
+
+// Key name to what a real keyboard reports: key, code, windowsVirtualKeyCode and the text a printable key types.
+const NAMED_KEYS = {
+  space: [' ', 'Space', 32, ' '], enter: ['Enter', 'Enter', 13, '\r'], return: ['Enter', 'Enter', 13, '\r'],
+  escape: ['Escape', 'Escape', 27], esc: ['Escape', 'Escape', 27], tab: ['Tab', 'Tab', 9],
+  backspace: ['Backspace', 'Backspace', 8], delete: ['Delete', 'Delete', 46],
+  arrowleft: ['ArrowLeft', 'ArrowLeft', 37], arrowup: ['ArrowUp', 'ArrowUp', 38],
+  arrowright: ['ArrowRight', 'ArrowRight', 39], arrowdown: ['ArrowDown', 'ArrowDown', 40],
+  left: ['ArrowLeft', 'ArrowLeft', 37], up: ['ArrowUp', 'ArrowUp', 38], right: ['ArrowRight', 'ArrowRight', 39],
+  down: ['ArrowDown', 'ArrowDown', 40], home: ['Home', 'Home', 36], end: ['End', 'End', 35],
+  pageup: ['PageUp', 'PageUp', 33], pagedown: ['PageDown', 'PageDown', 34],
+  shift: ['Shift', 'ShiftLeft', 16], control: ['Control', 'ControlLeft', 17], ctrl: ['Control', 'ControlLeft', 17],
+  alt: ['Alt', 'AltLeft', 18],
+};
+const PUNCT = { ',': ['Comma', 188], '.': ['Period', 190], '/': ['Slash', 191], ';': ['Semicolon', 186], "'": ['Quote', 222],
+  '-': ['Minus', 189], '=': ['Equal', 187], '[': ['BracketLeft', 219], ']': ['BracketRight', 221], '\\': ['Backslash', 220],
+  '`': ['Backquote', 192] };
+function keyParams(name, codeOverride) {
+  const raw = String(name);
+  let key, code, vk, text = '';
+  const named = raw === ' ' ? NAMED_KEYS.space : (raw.length > 1 ? NAMED_KEYS[raw.toLowerCase()] : null);
+  const letter = /^(?:Key)?([A-Za-z])$/.exec(raw);
+  const digit = /^(?:Digit)?([0-9])$/.exec(raw);
+  if (named) {
+    [key, code, vk, text = ''] = named;
+  } else if (letter) {
+    key = raw.length === 1 ? raw : letter[1].toLowerCase();
+    code = `Key${letter[1].toUpperCase()}`; vk = letter[1].toUpperCase().charCodeAt(0); text = key;
+  } else if (digit) {
+    key = digit[1]; code = `Digit${digit[1]}`; vk = 48 + Number(digit[1]); text = key;
+  } else if (raw.length === 1) {
+    key = raw; text = raw; [code = '', vk = raw.toUpperCase().charCodeAt(0)] = PUNCT[raw] || [];
+  } else {
+    key = raw; code = raw; vk = 0;
+  }
+  return { key, code: codeOverride || code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, text };
 }
 
 function hexToRgb(hex) {
@@ -51,7 +101,7 @@ async function run(wsDir, chromePath, spec) {
   const chrome = spawn(chromePath, [
     '--headless=new', '--no-sandbox', '--disable-gpu', `--window-size=${W},${H}`,
     '--remote-debugging-port=0', `--user-data-dir=${userDir}`, 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  ], { stdio: ['ignore', 'ignore', 'pipe'], detached: true });
   const errors = [];
   const steps = [];
   try {
@@ -68,16 +118,70 @@ async function run(wsDir, chromePath, spec) {
     const targets = await (await fetch(`http://127.0.0.1:${new URL(wsUrl).port}/json`)).json();
     const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
     await new Promise((r, rej) => { ws.onopen = r; ws.onerror = rej; });
+    // Every CDP call is bounded: a page stuck in a loop never answers, and that is a result, not a missing check.
+    const CALL_MS = 10000;
+    let hung = 0;
     let seq = 1;
-    const call = (method, params = {}) => new Promise((res, rej) => {
+    const raw = (method, params, ms) => new Promise((res, rej) => {
       const id = seq++;
       const h = (ev) => {
         const d = JSON.parse(ev.data);
-        if (d.id === id) { ws.removeEventListener('message', h); d.error ? rej(new Error(d.error.message)) : res(d.result); }
+        if (d.id === id) {
+          clearTimeout(timer);
+          ws.removeEventListener('message', h);
+          if (d.error) rej(new Error(d.error.message));
+          else res(d.result);
+        }
       };
+      const timer = setTimeout(() => {
+        ws.removeEventListener('message', h);
+        rej(Object.assign(new Error(`${method} timed out after ${ms / 1000} s`), { timeout: true }));
+      }, ms);
       ws.addEventListener('message', h);
       ws.send(JSON.stringify({ id, method, params }));
     });
+    const hungError = () => Object.assign(new Error(HUNG_MSG(hung)), { hung: true });
+    const call = async (method, params = {}, ms = CALL_MS) => {
+      if (hung) throw hungError();
+      let watch;
+      try {
+        if (ms <= CALL_MS) return await raw(method, params, ms);
+        // A long call (a js step awaiting a promise): ping while it runs, so a busy loop is still flagged within seconds.
+        const dead = new Promise((_, rej) => {
+          watch = setInterval(async () => {
+            try {
+              await raw('Runtime.evaluate', { expression: '1' }, 3000);
+            } catch (e) {
+              if (e.timeout) { hung = Math.round(CALL_MS / 1000) + 3; rej(hungError()); }
+            }
+          }, 5000);
+        });
+        return await Promise.race([raw(method, params, ms), dead]);
+      } catch (err) {
+        if (err.hung) throw err;
+        if (err.timeout) {
+          try {
+            await raw('Runtime.evaluate', { expression: '1' }, 3000);
+          } catch (err2) {
+            if (err2.timeout) { hung = Math.round(ms / 1000) + 3; throw hungError(); }
+          }
+        }
+        throw err;
+      } finally {
+        if (watch) clearInterval(watch);
+      }
+    };
+    // Failed loads of the page's own files: a missing script or stylesheet is as broken as a thrown error.
+    const reqUrls = new Map();
+    const ownPath = (u) => (typeof u === 'string' && u.startsWith(baseUrl) ? u.slice(baseUrl.length - 1) : '');
+    const reqTypes = new Map();
+    const COUNTED = new Set(['Document', 'Script', 'Stylesheet', 'Image', 'Font', 'Media']);
+    const addResourceError = (p, why) => {
+      if (!p || /^\/favicon\.ico(?:[?#]|$)/.test(p)) return;
+      const msg = `${p.slice(0, 120)} ${why}`;
+      if (!errors.includes(msg)) errors.push(msg);
+    };
+
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.method === 'Runtime.exceptionThrown') {
@@ -85,15 +189,25 @@ async function run(wsDir, chromePath, spec) {
         errors.push(String(d?.exception?.description || d?.text || 'exception').split('\n')[0].slice(0, 200));
       } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') {
         errors.push('console.error: ' + (msg.params.args || []).map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 200));
+      } else if (msg.method === 'Network.requestWillBeSent') {
+        reqUrls.set(msg.params.requestId, msg.params.request?.url || '');
+        reqTypes.set(msg.params.requestId, msg.params.type);
+      } else if (msg.method === 'Network.loadingFailed') {
+        if (!msg.params.canceled && COUNTED.has(msg.params.type || reqTypes.get(msg.params.requestId))) addResourceError(ownPath(reqUrls.get(msg.params.requestId)), `failed to load: ${msg.params.errorText || 'error'}`);
+      } else if (msg.method === 'Network.responseReceived') {
+        const st = msg.params.response?.status;
+        if (st >= 400 && COUNTED.has(msg.params.type)) addResourceError(ownPath(msg.params.response.url), `returned HTTP ${st}`);
       }
     });
-    const evaluate = async (expression) => {
-      const r = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const JS_STEP_MS = 60000;
+    const evaluate = async (expression, ms = CALL_MS) => {
+      const r = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, ms);
       if (r.exceptionDetails) throw new Error(String(r.exceptionDetails.exception?.description || r.exceptionDetails.text).split('\n')[0]);
       return r.result?.value;
     };
     await call('Page.enable');
     await call('Runtime.enable');
+    await call('Network.enable');
     await call('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     await call('Page.navigate', { url: baseUrl + entry });
     await sleep(Number(spec.wait_ms ?? 1000));
@@ -211,8 +325,9 @@ async function run(wsDir, chromePath, spec) {
           rec.ok = found === true; rec.detail = rec.ok ? `set ${step.value}` : `no element for ${step.input}`;
           await sleep(Number(step.after_ms ?? 50));
         } else if ('key' in step) {
-          await call('Input.dispatchKeyEvent', { type: 'keyDown', key: step.key, code: step.code || step.key });
-          await call('Input.dispatchKeyEvent', { type: 'keyUp', key: step.key, code: step.code || step.key });
+          const { text, ...kp } = keyParams(step.key, step.code);
+          await call('Input.dispatchKeyEvent', text ? { type: 'keyDown', ...kp, text, unmodifiedText: text } : { type: 'rawKeyDown', ...kp });
+          await call('Input.dispatchKeyEvent', { type: 'keyUp', ...kp });
           rec.ok = true; await sleep(Number(step.after_ms ?? 50));
         } else if ('snapshot' in step) {
           snapshots[String(step.snapshot)] = await grab(step.region); rec.ok = true; rec.detail = `saved ${step.snapshot}`;
@@ -239,7 +354,7 @@ async function run(wsDir, chromePath, spec) {
           rec.ok = txt !== null && new RegExp(step.match ?? '.', 'i').test(txt);
           rec.detail = txt === null ? `no element for ${step.text}` : `text ${JSON.stringify(txt.slice(0, 80))} vs /${step.match}/`;
         } else if ('js' in step) {
-          const v = await evaluate(String(step.js));
+          const v = await evaluate(String(step.js), JS_STEP_MS);
           rec.ok = Boolean(v); rec.detail = `${step.label || step.js} -> ${JSON.stringify(v)}`.slice(0, 200);
         } else if ('color' in step) {
           const frac = await colorFraction(step.color, step.tol ?? 48, step.region);
@@ -253,6 +368,7 @@ async function run(wsDir, chromePath, spec) {
         }
       } catch (err) {
         rec.detail = `error: ${String(err?.message || err).slice(0, 200)}`;
+        if (err?.hung) { errors.push(err.message); steps.push(rec); break; }
       }
       steps.push(rec);
     }
@@ -261,11 +377,12 @@ async function run(wsDir, chromePath, spec) {
     const passed = steps.every((s) => s.ok) && (allowErrors || errors.length === 0);
     return { status: passed ? 'passed' : 'failed', steps, errors };
   } catch (err) {
+    if (err?.hung) return { status: 'failed', steps, errors: [...errors, err.message] };
     return { status: 'not_evaluated', reason: String(err?.message || err) };
   } finally {
-    chrome.kill('SIGKILL');
+    await killChrome(chrome);
     srv.close();
-    fs.rmSync(userDir, { recursive: true, force: true });
+    fs.rmSync(userDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   }
 }
 

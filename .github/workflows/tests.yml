@@ -52,3 +52,14 @@ jobs:
         run: python tests/test_autonomous.py
       - name: Visual reference, screenshot capture, local VLM review and ImageContent receipts (no model)
         run: python tests/test_visual_review.py
+      - name: Strata backend, server choice and receipt fixes (no model)
+        run: python tests/test_strata.py
+      - name: Compaction, receipts, host runner and router (no model)
+        run: |
+          python tests/test_compaction.py
+          python tests/test_e2e_receipt.py
+          python tests/test_host_runner.py
+          python tests/test_not_evaluated.py
+          python tests/test_compact_receipt.py
+          python tests/test_web_check.py
+          python tests/test_router.py

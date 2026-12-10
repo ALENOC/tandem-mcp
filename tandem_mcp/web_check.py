@@ -6,7 +6,9 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -91,6 +93,34 @@ def _resolve_entry(ws_root: Path, spec: dict[str, Any]) -> str | None:
     return None
 
 
+def run_node(cmd: list[str], timeout: float) -> subprocess.CompletedProcess:
+    """Run a node script in its own process group with a private temp dir. On timeout the whole group is
+    killed (Chromium included), the temp dir is removed and subprocess.TimeoutExpired is raised."""
+    tmp = tempfile.mkdtemp(prefix="tandem-run-")
+    env = dict(os.environ, TMPDIR=tmp)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
+                            env=env, start_new_session=True)
+    try:
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise
+        finally:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+        return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+    except subprocess.TimeoutExpired:
+        try:
+            proc.communicate(timeout=5)
+        except Exception:
+            pass
+        raise
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def run(ws_root: str | Path, spec: dict[str, Any], timeout_s: float = 45.0, perf: str = "fail",
         info: dict[str, Any] | None = None, screenshot_path: str | Path | None = None) -> tuple[int, str]:
     """Run Chromium probe against the workspace entry point. Returns (exit_code, concise_report).
@@ -117,13 +147,11 @@ def run(ws_root: str | Path, spec: dict[str, Any], timeout_s: float = 45.0, perf
 
     shot_arg = str(Path(screenshot_path).resolve()) if screenshot_path else ""
     try:
-        proc = subprocess.run(
+        proc = run_node(
             [node_bin, str(_PROBE_SCRIPT), str(root), entry, chrome_bin, "1" if require_anim else "0",
              "1" if spec.get("dark_theme") else "0", "0" if spec.get("reset_check") is False else "1",
              str(min_fps()), "0" if perf == "warn" else "1", shot_arg],
-            capture_output=True,
-            text=True,
-            timeout=max(10.0, float(timeout_s)),
+            max(10.0, float(timeout_s)),
         )
     except subprocess.TimeoutExpired:
         return 2, f"not_evaluated: Chromium browser check timed out after {int(timeout_s)}s on {entry}."
@@ -160,6 +188,8 @@ def run(ws_root: str | Path, spec: dict[str, Any], timeout_s: float = 45.0, perf
         lines.append(f"  - runtime exception: {err.get('message')} at {err.get('location')}")
     for cerr in (data.get("consoleErrors") or [])[:3]:
         lines.append(f"  - console.error: {cerr}")
+    for rerr in (data.get("resourceErrors") or [])[:4]:
+        lines.append(f"  - resource: {rerr}")
     if require_anim and not data.get("canvasSized"):
         lines.append("  - canvas missing or zero-sized (expected visible <canvas>).")
     elif require_anim and not data.get("animated"):

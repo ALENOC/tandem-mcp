@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.3.0
+
+### Strata support
+- **Strata is recognised:** a server whose `/health` answers `"service": "strata"` is typed `strata` and labelled Strata. It also answers `/props` like llama.cpp and was reported as llama.cpp before. The model list, the loaded state, the context length and whether the model takes images come from its `/v1/models` rows.
+- **Auto-detection prefers a loaded model:** with no `TANDEM_BASE_URL`, when several local servers answer, Tandem takes the first one that reports a loaded chat model, then the first that cannot tell, then the first that answers. An idle Ollama on `11434` no longer wins over a server on `8080` with its model loaded.
+- **Status:** `executor_status` labels each answering server by what it is, not by its port, and no longer lists the active server again among the others.
+
+### Fixes from a code review
+- **Local loop:** rollback restores the pre-task bytes of a file that a command changed before the executor edited it; `write_file` writes a JSON object or array as JSON and refuses `null` instead of writing Python text; a write that cannot be encoded no longer empties the file; a reply of a thinking model with reasoning and no answer is handled like a silent reply (nudge, then `stuck`) instead of ending the job in `error`; compacted dotfiles keep their name; a search pattern with a newline no longer crashes the `rg` path; the reply budget leaves room for the tool schemas; a finish that arrives with no time left ends `out_of_time` instead of running the checks for one second.
+- **Receipts and jobs:** a job sent on with `job_continue` no longer keeps the acceptance of an earlier round, so a failed continuation is never reported as accepted; a stop flag left by a host timeout no longer stops the next `job_continue` at once; an unknown job id answers `unknown job` instead of a failed receipt; the host watcher stops at once on a job that does not exist; a regression check that hangs is killed with its process group and recorded as failed.
+- **Sandbox:** denied commands are found after shell operators, redirections, keywords, assignments, quotes and `$IFS`; a redirection target is unquoted the way the shell reads it before the protected-file check; the process group of a command is killed when it ends, so background children do not outlive it; secret masking also covers `export NAME=...`, assignments in the middle of a line and quoted JSON or YAML keys.
+- **Web checks:** a page that blocks the main thread fails as unresponsive instead of `not_evaluated`, and Chromium and its temp folder are always cleaned up; same-origin resources that fail to load or answer HTTP 400 or more are reported like script errors; `tandem:ui_test` key steps send key codes and text, so `keyCode` and `e.key` handlers work; the probe servers decode URL paths.
+- **Visual review:** a model known to be text-only is never sent a screenshot; a timeout or a model id that contains `vision` no longer marks a vision model as text-only.
+- **Settings:** a bad numeric value in a `TANDEM_*` storage setting falls back to its default instead of stopping the server.
+
+### Tests and benchmarks
+- New `tests/test_strata.py`, `tests/test_agent_fixes.py` and `tests/test_sandbox_web_fixes.py`. CI now also runs `test_compaction`, `test_e2e_receipt`, `test_host_runner`, `test_not_evaluated`, `test_compact_receipt`, `test_web_check` and `test_router`, which passed but were not run.
+- The earlier benchmark runs, reports, GIFs and the first benchmark suite are removed. `benchmarks/opus/run_pair.py` now defaults to Strata and `qwen4-35b-a3b-gsq-rco-iq3_xxs`, checks before the start that the model is loaded, runs each attempt in a workspace outside the repository, no longer passes the session variables of the shell that launched it to the orchestrator CLI, records infrastructure errors apart, and takes `--context` and `--effort`. The portal task is now `gen_portal_spec`, whose prompt states the control behaviour the evaluator checks.
+
 ## 4.2.0
 
 ### Visual review without cloud code generation

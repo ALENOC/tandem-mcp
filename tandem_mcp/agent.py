@@ -426,7 +426,8 @@ def _search_workspace(root, pattern, glob='*', max_bytes=600_000, max_matches=80
     files = sandbox.walk(root, str(glob or '*'), 2000)
     if allowed_fn is not None:
         files = [rel for rel in files if allowed_fn(rel)]
-    rg_bin = shutil.which('rg') if _rg_enabled() else None
+    multiline = '\n' in str(pattern) or '\\n' in str(pattern)
+    rg_bin = shutil.which('rg') if _rg_enabled() and not multiline else None   # rg works line by line
     if not rg_bin:
         out = []
         for rel in files:
@@ -463,8 +464,6 @@ def _search_workspace(root, pattern, glob='*', max_bytes=600_000, max_matches=80
         else:
             rg_files.append((rel, p))
 
-    if '\n' in pattern or '\\n' in pattern:
-        return None
     matches = []
     if rg_files:
         rg_hits = _search_rg(root, str(pattern), rg_files, walk_order, rg_bin)
@@ -631,7 +630,7 @@ def _compact_messages_view(messages, keep_recent=2, only=None):
                 tcid = tc.get('id')
                 if tcid in succeeded_ids:
                     path, lines_cnt, nbytes, sha8 = wf_meta_by_id[tcid]
-                    compacted_paths.add(path.lstrip('./'))
+                    compacted_paths.add(_norm_rel(path))
                     new_tc = dict(tc)
                     new_fn = dict(tc.get('function') or {})
                     new_fn['arguments'] = json.dumps({
@@ -651,7 +650,7 @@ def _compact_messages_view(messages, keep_recent=2, only=None):
                 out.append(m)
         elif m.get('role') == 'tool' and m.get('tool_call_id') in succeeded_ids:
             path, lines_cnt, nbytes, sha8 = wf_meta_by_id[m['tool_call_id']]
-            compacted_paths.add(path.lstrip('./'))
+            compacted_paths.add(_norm_rel(path))
             nm = dict(m)
             nm['content'] = (
                 f'[compacted write_file output: {path} lines 1..{lines_cnt} ({nbytes} bytes, sha256={sha8}). '
@@ -660,7 +659,7 @@ def _compact_messages_view(messages, keep_recent=2, only=None):
             out.append(nm)
         elif idx in json_pair_meta:
             _, path, lines_cnt, nbytes, sha8 = json_pair_meta[idx]
-            compacted_paths.add(path.lstrip('./'))
+            compacted_paths.add(_norm_rel(path))
             obj = json.loads(str(m.get('content') or ''))
             obj['args' if 'args' in obj else 'arguments'] = {
                 'path': path,
@@ -671,7 +670,7 @@ def _compact_messages_view(messages, keep_recent=2, only=None):
             out.append(nm)
         elif idx in json_user_indices:
             path, lines_cnt, nbytes, sha8 = json_user_indices[idx]
-            compacted_paths.add(path.lstrip('./'))
+            compacted_paths.add(_norm_rel(path))
             nm = dict(m)
             nm['content'] = (
                 f'Result of write_file:\n[compacted write_file output: {path} lines 1..{lines_cnt} ({nbytes} bytes, sha256={sha8}). '
@@ -742,8 +741,24 @@ class Task:
     def _remember(self, p):
         rel = self.ws.rel(p)
         if rel not in self.journal:
-            if p.exists() and not p.is_symlink():
+            raw, mode, known = None, None, False
+            if rel in self.touched:
+                # a command changed it first: the file to put back is the one of the pre-task snapshot
+                snap = store.read_json(self.folder / 'snapshot.json')
+                if isinstance(snap, dict):
+                    if rel not in snap:
+                        known = True
+                    elif snap[rel] is not None and (self.folder / 'blobs' / snap[rel]).is_file():
+                        try:
+                            raw = zlib.decompress((self.folder / 'blobs' / snap[rel]).read_bytes())
+                            known = True
+                            mode = (store.read_json(self.folder / 'snapshot_modes.json', {}) or {}).get(rel)
+                        except (OSError, zlib.error):
+                            pass
+            if not known and p.exists() and not p.is_symlink():
                 raw = p.read_bytes()
+                mode = stat.S_IMODE(p.stat().st_mode)
+            if raw is not None:
                 self.journal[rel] = raw.decode('utf-8', errors='replace')
                 digest_hex = hashlib.sha256(raw).hexdigest()
                 blobs = self.folder / 'blobs'
@@ -752,7 +767,7 @@ class Task:
                 if not blob.exists():
                     blob.write_bytes(zlib.compress(raw, level=3))
                 self.journal_bin[rel] = digest_hex
-                self.journal_modes[rel] = stat.S_IMODE(p.stat().st_mode)
+                self.journal_modes[rel] = mode
             else:
                 self.journal[rel] = None
                 self.journal_bin[rel] = None
@@ -864,7 +879,12 @@ class Task:
                 p = self.ws.writable(args['path'])
                 if p.is_dir():
                     return f'ERROR: {args["path"]} is a folder'
-                body_text = str(args['content'])
+                body_text = args['content']
+                if isinstance(body_text, (dict, list)):
+                    body_text = json.dumps(body_text, indent=2, ensure_ascii=False) + '\n'
+                elif not isinstance(body_text, str):
+                    return (f'ERROR: content of {args["path"]} must be the text of the file, not {type(body_text).__name__}. '
+                            f'The file on disk is unchanged.')
                 if _COMPACT_STUB_RE.match(body_text.strip()):
                     # the executor copied the placeholder that stands for an earlier write in its context
                     return (f'ERROR: refused, that text is only a placeholder for an earlier write of {args["path"]}, not '
@@ -872,7 +892,7 @@ class Task:
                             f'replace_in_file after read_file({args["path"]!r}).')
                 self._remember(p)
                 p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_text(body_text)
+                p.write_bytes(body_text.encode('utf-8', errors='replace'))
                 lines = body_text.splitlines()
                 header = f'written, {len(lines)} lines'
                 if self.constraints and self.require_proof and lines:
@@ -1208,7 +1228,7 @@ class Task:
                     return False
         return True
 
-    def run_checks(self, phase='verify'):
+    def run_checks(self, phase='verify', full_timeout=False):
         results = []
         run_ctx = self.ws.run_lock if self.ws.run_lock is not None else contextlib.nullcontext()
         use_jail = (not self.unjailed_checks) and sandbox.jail_available()
@@ -1218,7 +1238,7 @@ class Task:
                 if _is_stopped(self.job):
                     break
                 rem = self._remaining_seconds()
-                check_timeout = 900 if rem is None else max(1.0, min(900.0, rem))
+                check_timeout = 900 if (rem is None or full_timeout) else max(1.0, min(900.0, rem))
                 nonce = secrets.token_hex(8)
                 proof_path = None
                 # unbuffered Python output: each line reaches the pipe when printed, so a slow part shows where it is
@@ -1873,7 +1893,11 @@ class Task:
 
     def _room(self, view):
         """Tokens of the context left after the prompt, or None when the context length is not known."""
-        return self.ctx_tokens - _size(view) // 3 - 512 if self.ctx_tokens else None
+        if not self.ctx_tokens:
+            return None
+        if getattr(self, '_schema_tokens', None) is None:     # the tool schemas ride with every request
+            self._schema_tokens = len(json.dumps(SPEC if self.native else CALL)) // 3
+        return self.ctx_tokens - _size(view) // 3 - 512 - self._schema_tokens
 
     def _reply_tokens(self, view):
         """Room for one reply: enough for a whole file and the reasoning before it, within the context."""
@@ -1966,7 +1990,11 @@ class Task:
                         time.sleep(0.5)
                         waited += 0.5
                     continue
-                raise
+                if 'returned no answer' not in str(exc):
+                    raise
+                # a thinking model that reasoned and then said nothing: like a mute reply, counted against the same limit
+                messages.append({'role': 'assistant', 'content': ''})
+                calls = []
             if stop_ev and stop_ev.is_set():
                 state, summary = 'stopped', 'stopped by request'
                 break
@@ -2026,9 +2054,11 @@ class Task:
             if finished.get('blocked') is True:
                 state = 'blocked'
                 break
+            rem_now = self._remaining_seconds()
+            no_time = rem_now is not None and rem_now <= 0
             bent = self.restore_guard()
             broken = self.check_syntax()
-            checks = self.run_checks()
+            checks = self.run_checks(full_timeout=no_time)   # work that arrives late may still verify: run the checks once
             not_eval = [c for c in checks if c.get('outcome') == 'not_evaluated' or c.get('not_evaluated')]
             failed = [
                 c for c in checks
@@ -2039,6 +2069,12 @@ class Task:
             if self.require_proof and self.constraints:
                 given = finished.get('evidence') if isinstance(finished.get('evidence'), list) else []
                 unproven = self.check_evidence(given + self.evidence_items)   # earlier evidence, checked again
+            if no_time and (failed or broken or bent or unproven):
+                state = 'out_of_time'                    # no time for a repair round: report what fails
+                summary = ('the time ran out at the finish and the checks fail: ' + '; '.join(
+                    [c['command'][:120] for c in failed] + [f'syntax error in {rel}' for rel, _ in broken]
+                    + [f'checks files changed: {r}' for r in bent] + [str(u)[:120] for u in unproven]))[:600]
+                break
             if not failed and not broken and not bent and not unproven:
                 if not_eval:
                     state = 'not_evaluated'
@@ -2369,6 +2405,9 @@ def resume(job, hint, extra_steps=15):
         messages.append({'role': 'user', 'content': 'The senior engineer looked at your work and says:\n' + hint.strip() +
                          '\nGo on from where you stopped and call finish when it is done.'})
         data.update(state='running', hints=data.get('hints', 0) + 1)
+        data.pop('accepted', None)
+        data.pop('auto_accepted', None)
+        (folder / 'stop.requested').unlink(missing_ok=True)
         store.write_job(job, data)
         _launch(task, lambda: task.loop(messages, max(3, extra_steps)), ws_lease=ws_lease)
         return job

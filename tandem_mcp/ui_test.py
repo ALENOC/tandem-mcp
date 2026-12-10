@@ -82,8 +82,8 @@ def run(command: str, ws_root: str | Path, timeout_s: float = 90.0) -> tuple[int
     if not chrome:
         return 2, 'not_evaluated: Chromium executable not found for tandem:ui_test.'
     try:
-        proc = subprocess.run([node, str(_SCRIPT), str(Path(ws_root).resolve()), chrome, json.dumps(spec)],
-                              capture_output=True, text=True, timeout=max(15.0, float(timeout_s)))
+        proc = web_check.run_node([node, str(_SCRIPT), str(Path(ws_root).resolve()), chrome, json.dumps(spec)],
+                                  max(15.0, float(timeout_s)))
     except subprocess.TimeoutExpired:
         return 2, f'not_evaluated: tandem:ui_test timed out after {int(timeout_s)}s.'
     lines = (proc.stdout or '').strip().splitlines()

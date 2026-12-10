@@ -21,12 +21,21 @@ LEDGER = DATA / 'ledger.jsonl'
 LESSONS = DATA / 'lessons.jsonl'
 MODELS = DATA / 'models.json'
 CHARS_PER_TOKEN = 3.6          # rough size of a token of the orchestrator, for the savings estimate
-CACHE_KEEP = int(os.environ.get('TANDEM_CACHE_KEEP', 400))               # digest answers kept on disk
-CACHE_TTL_DAYS = float(os.environ.get('TANDEM_CACHE_TTL_DAYS', 14))
-JOBS_KEEP = int(os.environ.get('TANDEM_JOBS_KEEP', 200))
-JOBS_TTL_DAYS = float(os.environ.get('TANDEM_JOBS_TTL_DAYS', 30))
-JOBS_PENDING_TTL_DAYS = float(os.environ.get('TANDEM_JOBS_PENDING_TTL_DAYS', 120))   # jobs with changes and no verdict
-LEDGER_KEEP_DAYS = float(os.environ.get('TANDEM_LEDGER_KEEP_DAYS', 180))
+
+
+def _env(name, default, cast):
+    try:
+        return cast(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+CACHE_KEEP = _env('TANDEM_CACHE_KEEP', 400, int)               # digest answers kept on disk
+CACHE_TTL_DAYS = _env('TANDEM_CACHE_TTL_DAYS', 14, float)
+JOBS_KEEP = _env('TANDEM_JOBS_KEEP', 200, int)
+JOBS_TTL_DAYS = _env('TANDEM_JOBS_TTL_DAYS', 30, float)
+JOBS_PENDING_TTL_DAYS = _env('TANDEM_JOBS_PENDING_TTL_DAYS', 120, float)   # jobs with changes and no verdict
+LEDGER_KEEP_DAYS = _env('TANDEM_LEDGER_KEEP_DAYS', 180, float)
 _lock = threading.Lock()
 _last_cleanup = 0.0
 

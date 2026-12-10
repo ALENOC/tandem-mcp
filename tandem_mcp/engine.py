@@ -77,6 +77,11 @@ def _answers(url):
 
 def _kind(url):
     root = _root(url)
+    try:
+        if _get(root + '/health', 1.5).get('service') == 'strata':     # before /props: it answers that like llama.cpp
+            return 'strata'
+    except Exception:
+        pass
     probes = (('lmstudio', '/api/v0/models', 'data'), ('ollama', '/api/tags', 'models'),
               ('llamacpp', '/props', 'default_generation_settings'))
 
@@ -93,6 +98,42 @@ def _kind(url):
         if hits.get(kind):
             return kind
     return 'openai'
+
+
+LABELS = {'lmstudio': 'LM Studio', 'ollama': 'Ollama', 'llamacpp': 'llama.cpp', 'strata': 'Strata'}
+
+
+def _loaded(url, kind):
+    """True if the server reports a loaded chat model, False if it reports none, None if it cannot tell."""
+    root = _root(url)
+    try:
+        if kind == 'lmstudio':
+            return any(m.get('state') == 'loaded' and m.get('type') not in ('embeddings', 'embedding')
+                       for m in _get(root + '/api/v0/models')['data'])
+        if kind == 'ollama':
+            return bool(_get(root + '/api/ps').get('models'))
+        if kind == 'llamacpp':
+            return bool(_get(url.rstrip('/') + '/models')['data'])
+        if kind == 'strata':
+            return any((m.get('status') or {}).get('value', 'loaded') == 'loaded'
+                       for m in _get(url.rstrip('/') + '/models')['data'])
+    except Exception:
+        pass
+    return None
+
+
+def _pick(answering):
+    """Of the servers that answer (name, url, in KNOWN order): the first with a loaded model, else the
+    first that cannot tell, else the first. Returns (name, url, kind)."""
+    kinds = [(n, u, _kind(u)) for n, u in answering]
+    if len(kinds) == 1:
+        return kinds[0]
+    loaded = [_loaded(u, k) for _, u, k in kinds]
+    for want in (True, None):
+        for row, state in zip(kinds, loaded):
+            if state is want:
+                return row
+    return kinds[0]
 
 
 def _probe_known():
@@ -116,17 +157,16 @@ def connect(refresh=False, url=''):
             found = forced.rstrip('/')
         else:
             up = _probe_known()
+            answering = [(n, u) for n, u in KNOWN if up.get(u)]
             found = None
-            for candidate_name, candidate in KNOWN:
-                if up.get(candidate):
-                    found = candidate
-                    name = candidate_name
-                    break
+            if answering:
+                name, found, kind = _pick(answering)
             if not found:
                 raise ExecutorError('no local model server answers (tried ' + ', '.join(n for n, _ in KNOWN) +
                                     '). Start one or set TANDEM_BASE_URL.')
-        kind = _kind(found)
-        label = {'lmstudio': 'LM Studio', 'ollama': 'Ollama', 'llamacpp': 'llama.cpp'}.get(kind, name)
+        if forced:
+            kind = _kind(found)
+        label = LABELS.get(kind, name)
         _state.update(url=found, kind=kind, name=label, models=None, models_at=0.0,
                       client=OpenAI(base_url=found, api_key=_key(), timeout=float(os.environ.get('TANDEM_TIMEOUT', 900)), max_retries=0))
         return _state
@@ -139,7 +179,10 @@ def servers(ttl=10.0):
         if _servers_cache['rows'] is not None and now - _servers_cache['at'] < ttl and _servers_cache['at'] > 0:
             return list(_servers_cache['rows'])
     up = _probe_known()
-    rows = [(name, url) for name, url in KNOWN if up.get(url)]
+    rows = []
+    for name, url in KNOWN:
+        if up.get(url):
+            rows.append((LABELS.get(_kind(url), name), url))
     with _servers_lock:
         _servers_cache['at'] = time.time()
         _servers_cache['rows'] = rows
@@ -164,6 +207,11 @@ def models(refresh=False):
                      'vision': bool(m.get('vision') or 'vision' in (m.get('capabilities') or [])),
                      'context': running.get(m['name'])}
                     for m in _get(root + '/api/tags').get('models', [])]
+        elif s['kind'] == 'strata':
+            rows = [{'id': m['id'], 'loaded': (m.get('status') or {}).get('value', 'loaded') == 'loaded', 'type': 'llm',
+                     'vision': 'image' in ((m.get('architecture') or {}).get('input_modalities') or []),
+                     'context': m.get('context_length') or m.get('max_model_len') or m.get('max_context_length')}
+                    for m in _get(s['url'] + '/models')['data']]
         elif s['kind'] == 'llamacpp':
             ctx = (_get(root + '/props').get('default_generation_settings') or {}).get('n_ctx')
             rows = [{'id': m['id'], 'loaded': True, 'type': 'llm', 'vision': bool(m.get('vision')), 'context': ctx}

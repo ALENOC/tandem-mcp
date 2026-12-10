@@ -19,13 +19,25 @@ const H = 800;
 const WHITE_LIMIT = 0.05;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const HUNG_MSG = (s) => `page unresponsive: script blocked the main thread for ${s} s`;
+
+// Chromium runs in its own process group so that a renderer stuck in a loop dies with it.
+async function killChrome(chrome) {
+  try { process.kill(-chrome.pid, 'SIGKILL'); } catch (_) { try { chrome.kill('SIGKILL'); } catch (_2) {} }
+  if (chrome.exitCode === null && chrome.signalCode === null) {
+    await new Promise((r) => { chrome.once('exit', r); setTimeout(r, 2000); });
+  }
+}
+
 function serveDir(dir) {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
-      const clean = (req.url || '/').split('?')[0].replace(/^\/+/, '');
-      const rel = clean || 'index.html';
-      const full = path.resolve(dir, rel);
-      if (!full.startsWith(path.resolve(dir)) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+      let clean = (req.url || '/').split('?')[0].split('#')[0];
+      try { clean = decodeURIComponent(clean); } catch (_) { clean = '\0'; }
+      const rel = clean.replace(/^\/+/, '') || 'index.html';
+      const root = path.resolve(dir);
+      const full = path.resolve(root, rel);
+      if (rel.includes('\0') || !(full === root || full.startsWith(root + path.sep)) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
         res.writeHead(404);
         res.end();
         return;
@@ -160,10 +172,11 @@ async function runProbe(wsDir, entryRel, chromePath, requireAnim, darkTheme, res
   const chrome = spawn(chromePath, [
     '--headless=new', '--no-sandbox', '--disable-gpu', `--window-size=${W},${H}`,
     '--remote-debugging-port=0', `--user-data-dir=${userDir}`, 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  ], { stdio: ['ignore', 'ignore', 'pipe'], detached: true });
 
   const runtimeErrors = [];
   const consoleErrors = [];
+  const RESOURCE_ERRORS = [];
 
   try {
     const wsUrl = await new Promise((resolve, reject) => {
@@ -183,20 +196,53 @@ async function runProbe(wsDir, entryRel, chromePath, requireAnim, darkTheme, res
     const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
     await new Promise((r, rej) => { ws.onopen = r; ws.onerror = rej; });
 
+    // Every CDP call is bounded: a page stuck in a loop never answers, and that is a result, not a missing check.
+    const CALL_MS = 10000;
+    let hung = 0;
     let seq = 1;
-    const call = (method, params = {}) => new Promise((res, rej) => {
+    const raw = (method, params, ms) => new Promise((res, rej) => {
       const id = seq++;
       const h = (ev) => {
         const d = JSON.parse(ev.data);
         if (d.id === id) {
+          clearTimeout(timer);
           ws.removeEventListener('message', h);
           if (d.error) rej(new Error(d.error.message));
           else res(d.result);
         }
       };
+      const timer = setTimeout(() => {
+        ws.removeEventListener('message', h);
+        rej(Object.assign(new Error(`${method} timed out after ${ms / 1000} s`), { timeout: true }));
+      }, ms);
       ws.addEventListener('message', h);
       ws.send(JSON.stringify({ id, method, params }));
     });
+    const hungError = () => Object.assign(new Error(HUNG_MSG(hung)), { hung: true });
+    const call = async (method, params = {}, ms = CALL_MS) => {
+      if (hung) throw hungError();
+      try {
+        return await raw(method, params, ms);
+      } catch (err) {
+        if (err.timeout) {
+          try {
+            await raw('Runtime.evaluate', { expression: '1' }, 3000);
+          } catch (err2) {
+            if (err2.timeout) { hung = Math.round(ms / 1000) + 3; throw hungError(); }
+          }
+        }
+        throw err;
+      }
+    };
+    // Failed loads of the page's own files: a missing script or stylesheet is as broken as a thrown error.
+    const reqUrls = new Map();
+    const ownPath = (u) => (typeof u === 'string' && u.startsWith(baseUrl) ? u.slice(baseUrl.length - 1) : '');
+    const COUNTED = new Set(['Document', 'Script', 'Stylesheet', 'Image', 'Font', 'Media']);
+    const addResourceError = (p, why) => {
+      if (!p || /^\/favicon\.ico(?:[?#]|$)/.test(p)) return;
+      const msg = `${p.slice(0, 120)} ${why}`;
+      if (!RESOURCE_ERRORS.includes(msg)) RESOURCE_ERRORS.push(msg);
+    };
 
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(ev.data);
@@ -205,11 +251,19 @@ async function runProbe(wsDir, entryRel, chromePath, requireAnim, darkTheme, res
       } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') {
         const txt = (msg.params.args || []).map((a) => a.value ?? a.description ?? '').join(' ');
         consoleErrors.push(txt.slice(0, 300));
+      } else if (msg.method === 'Network.requestWillBeSent') {
+        reqUrls.set(msg.params.requestId, msg.params.request?.url || '');
+      } else if (msg.method === 'Network.loadingFailed') {
+        if (!msg.params.canceled && COUNTED.has(msg.params.type)) addResourceError(ownPath(reqUrls.get(msg.params.requestId)), `failed to load: ${msg.params.errorText || 'error'}`);
+      } else if (msg.method === 'Network.responseReceived') {
+        const st = msg.params.response?.status;
+        if (st >= 400 && COUNTED.has(msg.params.type)) addResourceError(ownPath(msg.params.response.url), `returned HTTP ${st}`);
       }
     });
 
     await call('Page.enable');
     await call('Runtime.enable');
+    await call('Network.enable');
     await call('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     await call('Page.navigate', { url: `${baseUrl}${entryRel.replace(/^\/+/, '')}` });
 
@@ -377,7 +431,7 @@ async function runProbe(wsDir, entryRel, chromePath, requireAnim, darkTheme, res
       if (!where.script.length && where.nativeShare !== null && where.nativeShare >= 60) {
         hints.push(`${where.nativeShare}% of the time is drawing on the canvas, not script`);
       }
-      const errorsSoFar = [runtimeErrors.length, consoleErrors.length];
+      const errorsSoFar = [runtimeErrors.length, consoleErrors.length, RESOURCE_ERRORS.length];
       for (const [feature, js] of Object.entries(COSTLY)) {
         const added = await call('Page.addScriptToEvaluateOnNewDocument', { source: js });
         await call('Page.navigate', { url: `${baseUrl}${entryRel.replace(/^\/+/, '')}` });
@@ -397,11 +451,13 @@ async function runProbe(wsDir, entryRel, chromePath, requireAnim, darkTheme, res
       }
       runtimeErrors.length = errorsSoFar[0];   // the trial loads are not the page as it ships
       consoleErrors.length = errorsSoFar[1];
+      RESOURCE_ERRORS.length = errorsSoFar[2];
       perf.hot = hints;
     }
     if (perf.status === 'failed' && !perfFail) perf.status = 'warned';
 
-    const errorsOk = runtimeErrors.length === 0 && consoleErrors.length === 0;
+    if (hung) throw hungError();
+    const errorsOk = runtimeErrors.length === 0 && consoleErrors.length === 0 && RESOURCE_ERRORS.length === 0;
     const animOk = !requireAnim || (canvasSized && animated);
     const passed = errorsOk && animOk && resetCheck.status !== 'failed' && exposure.status !== 'failed' && perf.status !== 'failed';
 
@@ -420,13 +476,18 @@ async function runProbe(wsDir, entryRel, chromePath, requireAnim, darkTheme, res
       canvasObserved: hasCanvas ? { w: s1.w, h: s1.h, cw: s1.cw, ch: s1.ch, nonZeroPixels: s1.nonZero, hashes: [s1.hash, s2.hash, s3.hash] } : null,
       runtimeErrors,
       consoleErrors,
+      resourceErrors: RESOURCE_ERRORS,
     };
   } catch (err) {
+    if (err?.hung) {
+      return { status: 'failed', hung: true, entry: entryRel, runtimeErrors: [{ message: err.message, location: entryRel }],
+               consoleErrors, resourceErrors: RESOURCE_ERRORS, perf: { status: 'skipped' } };
+    }
     return { status: 'not_evaluated', reason: String(err?.message || err) };
   } finally {
-    chrome.kill('SIGKILL');
+    await killChrome(chrome);
     srv.close();
-    fs.rmSync(userDir, { recursive: true, force: true });
+    fs.rmSync(userDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   }
 }
 

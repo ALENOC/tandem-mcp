@@ -43,7 +43,8 @@ REVIEW_SCHEMA = {
 }
 
 _VISION_UNSUPPORTED_RE = re.compile(
-    r'image_url|vision|multimodal|does not support image|unsupported.*image|unknown.*content.*type',
+    r'image_url|image input|(?:image|vision).{0,40}not supported|not supported.{0,40}(?:image|vision)|does not support image|unsupported.*image|mmproj|no vision|multimodal'
+    r'|unknown.*content.*type|does not support vision',
     re.I,
 )
 
@@ -113,6 +114,14 @@ def image_data_url(path: str | Path) -> str:
     return f'data:{mime};base64,{b64}'
 
 
+def _known_text_only(model):
+    """True when the stored capabilities of the model say it takes no images."""
+    try:
+        return (store.model_caps(engine._caps_key(model)) or {}).get('vision') is False
+    except Exception:
+        return False
+
+
 def select_vision_model(executor_model: str = '') -> str | None:
     """Pick a local vision-capable model for screenshot critique, or None if unavailable.
 
@@ -126,8 +135,15 @@ def select_vision_model(executor_model: str = '') -> str | None:
     if mode == 'off':
         return None
     forced = os.environ.get('TANDEM_MODEL_VISION', '').strip()
-    if forced:
+    if forced and not _known_text_only(forced):
+        try:
+            if any(m.get('id') == forced and m.get('vision') is False and m.get('type') != 'vlm' for m in engine.models()):
+                return None
+        except Exception:
+            pass
         return forced
+    if forced:
+        return None
     rows = []
     try:
         rows = engine.models()
@@ -148,22 +164,23 @@ def select_vision_model(executor_model: str = '') -> str | None:
                 candidate = engine.default_model('delegate')
             except Exception:
                 return None
-        try:
-            known = store.model_caps(engine._caps_key(candidate)) or {}
-            if known.get('vision') is False:
-                return None
-        except Exception:
-            pass
+        if _known_text_only(candidate):
+            return None
         return candidate
     return None
 
 
 def _vision_rejected(exc: Exception) -> bool:
-    cause = getattr(exc, '__cause__', None) or exc
-    if getattr(cause, 'status_code', None) in (400, 415, 422):
-        if _VISION_UNSUPPORTED_RE.search(str(exc)):
-            return True
-    return bool(_VISION_UNSUPPORTED_RE.search(str(exc)))
+    """True only for a server refusal of image input, judged on the error text without the model id."""
+    text = str(exc)
+    match = re.search(r'\(([^()]*)\):', text)
+    if match:                                  # "call to the local model failed (server, model-id): reason"
+        text = text.split(match.group(0), 1)[1]
+    low = text.lower()
+    if any(w in low for w in ('timed out', 'timeout', 'connection error', 'connection refused', 'connection reset',
+                              'time limit reached')):
+        return False
+    return bool(_VISION_UNSUPPORTED_RE.search(text))
 
 
 def review(

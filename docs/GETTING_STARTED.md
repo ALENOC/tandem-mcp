@@ -6,6 +6,7 @@
 - **Local OpenAI-compatible LLM server**, such as:
   - **LM Studio** (default endpoint `http://127.0.0.1:1234/v1`; port can be changed in LM Studio settings)
   - **Ollama** (`http://127.0.0.1:11434/v1`)
+  - **Strata** (`http://127.0.0.1:8080/v1`)
   - **llama.cpp**, **vLLM**, **Jan**, **KoboldCpp**, **text-generation-webui**, or **LocalAI**
 - **Linux (`bubblewrap`)**: recommended for OS-level sandbox isolation (`sudo apt-get install bubblewrap` on Debian/Ubuntu). On Linux, `TANDEM_SANDBOX` defaults to `secure` (fail-closed if `bubblewrap` is unavailable). On macOS and Windows, it defaults to `compatible` (command-text checks and outbound symlink refusal, without OS-level filesystem isolation).
 
@@ -24,12 +25,14 @@ Start **LM Studio** (or another supported server) and load a chat/coding model (
 
 1. LM Studio (`1234`)
 2. Ollama (`11434`)
-3. llama.cpp (`8080`)
+3. llama.cpp or Strata (`8080`)
 4. vLLM (`8000`)
 5. Jan (`1337`)
 6. KoboldCpp (`5001`)
 7. text-generation-webui (`5000`)
 8. LocalAI (`8081`)
+
+When several answer, the first with a loaded model is used.
 
 If your server runs on a custom host or port, set `TANDEM_BASE_URL` (see [Configuration](CONFIGURATION.md)).
 

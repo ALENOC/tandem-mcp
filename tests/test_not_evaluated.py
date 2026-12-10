@@ -106,7 +106,8 @@ try {
   const afterReset = Number((await ev(`document.querySelector('#count').textContent`)).trim());
   if (errs.length || afterInc !== 2 || afterReset !== 0) {
     console.error(`FAIL errs=${errs.length} afterInc=${afterInc} afterReset=${afterReset}`);
-    process.exit(1);
+    process.exitCode = 1;
+    throw new Error('verify failed');
   }
   const pf = process.env.TANDEM_PROOF_FILE || '';
   const nonce = process.env.TANDEM_VERIFY_NONCE || '';

@@ -6,7 +6,7 @@ All settings are controlled via environment variables read by the `tandem-mcp` s
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
-| `TANDEM_BASE_URL` | OpenAI-compatible URL (`LM_STUDIO_BASE_URL` also read) | auto-detected |
+| `TANDEM_BASE_URL` | OpenAI-compatible URL (`LM_STUDIO_BASE_URL` also read) | auto-detected (when several servers answer, the first with a loaded model wins) |
 | `TANDEM_MODEL` | Default model ID | loaded chat model |
 | `TANDEM_MODEL_DIGEST` | Model ID for reading/text tools (`digest_*`, `extract_from_file`, `ask`) | `TANDEM_MODEL` |
 | `TANDEM_MODEL_DELEGATE` | Model ID for coding delegation (`delegate`, `delegate_many`, `job_continue`) | `TANDEM_MODEL` |
@@ -65,6 +65,7 @@ All settings are controlled via environment variables read by the `tandem-mcp` s
 
 - **LM Studio:** Default endpoint `http://127.0.0.1:1234/v1`. Ensure a chat/coding model is loaded in memory (or use JIT loading if enabled). `TANDEM_DIGEST_WORKERS > 1` only speeds up `digest_*` if LM Studio's *Max concurrent predictions* is > 1.
 - **Ollama:** Raise `OLLAMA_CONTEXT_LENGTH` for `delegate` tasks; reading tools (`digest_*`) work at any context length by chunking.
+- **Strata:** Default endpoint `http://127.0.0.1:8080/v1` (the llama.cpp port), recognised from `/health`. Context and text-only/vision are read from `/v1/models`. One slot by default, so `TANDEM_DIGEST_WORKERS > 1` does not help. Reasoning is returned separately and never used as the answer. A text-only model skips the local visual review automatically. Strata reports the context it was launched with; when its engine keeps only part of the KV cache resident (`--kv-resident`), `TANDEM_CONTEXT` bounds the prompt Tandem builds.
 - **Small contexts (< 8000 tokens):** Suitable for `digest_*`, `extract_from_file`, and `ask`; tight for `delegate`.
 - **Reasoning models:** Thinking blocks (`<think>...</think>`) are stripped automatically; disabling verbose thinking on the server speeds up mechanical tasks.
 - **Early-stop (`TANDEM_DIGEST_MIN_NOTES > 0`):** Trades completeness for speed; do not use it for exhaustive queries such as "list every error with line numbers".
