@@ -175,8 +175,9 @@ def eval_discount(ws: Path) -> dict:
 
 
 TASKS = {
-    "gen_portal": {
-        "prompt": (ROOT / "fixtures" / "portal_prompt.txt").read_text(encoding="utf-8").strip(),
+    # the portal prompt states every control behaviour the evaluator checks
+    "gen_portal_spec": {
+        "prompt": (ROOT / "fixtures" / "portal_spec_prompt.txt").read_text(encoding="utf-8").strip(),
         "budget_s": 4200,
         "evaluate": eval_portal,
     },

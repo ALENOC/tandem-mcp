@@ -37,6 +37,7 @@ async function evaluateBehavioral(wsDir) {
     '--headless=new', '--no-sandbox', '--disable-gpu', `--window-size=${W},${H}`,
     '--remote-debugging-port=0', `--user-data-dir=${userDir}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  chrome.on('error', () => {});
 
   const requirements = {};
   const jsErrors = [];
@@ -251,14 +252,18 @@ async function evaluateBehavioral(wsDir) {
       };
 
       const resumeBtn = findBtn(p1, /\b(play|resume|pause)\b/i);
-      await clickXY(resumeBtn.x, resumeBtn.y);
-      await sleep(700);
-      const r1 = await inspectPage();
-      const resumed = r1.timeSec !== null && p1.timeSec !== null && r1.timeSec > p1.timeSec + 0.1;
-      requirements.resumeRestartsTime = {
-        status: resumed ? 'Pass' : 'Fail',
-        evidence: `clicked "${resumeBtn.label}"; t=${p1.timeSec}s -> ${r1.timeSec}s over 700ms`,
-      };
+      if (!resumeBtn) {
+        requirements.resumeRestartsTime = { status: 'Fail', evidence: 'Play/Resume button not found after pausing' };
+      } else {
+        await clickXY(resumeBtn.x, resumeBtn.y);
+        await sleep(700);
+        const r1 = await inspectPage();
+        const resumed = r1.timeSec !== null && p1.timeSec !== null && r1.timeSec > p1.timeSec + 0.1;
+        requirements.resumeRestartsTime = {
+          status: resumed ? 'Pass' : 'Fail',
+          evidence: `clicked "${resumeBtn.label}"; t=${p1.timeSec}s -> ${r1.timeSec}s over 700ms`,
+        };
+      }
     }
 
     // 3. Speed slider attributes, multiplier readout, and actual speed effect
@@ -415,11 +420,18 @@ async function evaluateBehavioral(wsDir) {
     } catch (err) {
       starsOut = err.stdout || '{"passed":false}';
     }
-    const starsJson = JSON.parse(starsOut);
-    requirements.starDistribution = {
-      status: starsJson.passed ? 'Pass' : 'Fail',
-      evidence: `occupiedCells=${starsJson.occupiedCells}/16 (min 12), bgStars=${starsJson.bgStars}, dots=${starsJson.dots}`,
-    };
+    let starsJson = null;
+    try {
+      starsJson = JSON.parse(starsOut);
+    } catch (err) {
+      requirements.starDistribution = { status: 'Fail', evidence: `check_stars.mjs printed no JSON: ${String(starsOut).slice(0, 160)}` };
+    }
+    if (starsJson) {
+      requirements.starDistribution = {
+        status: starsJson.passed ? 'Pass' : 'Fail',
+        evidence: `occupiedCells=${starsJson.occupiedCells}/16 (min 12), bgStars=${starsJson.bgStars}, dots=${starsJson.dots}`,
+      };
+    }
 
     const allPassed = Object.values(requirements).every((r) => r.status === 'Pass');
     return {
@@ -428,6 +440,9 @@ async function evaluateBehavioral(wsDir) {
       jsErrors,
       consoleErrors,
     };
+  } catch (err) {
+    requirements.evaluatorError = { status: 'Fail', evidence: `probe error: ${String(err?.message || err).slice(0, 240)}` };
+    return { passed: false, requirements, jsErrors, consoleErrors };
   } finally {
     chrome.kill('SIGKILL');
     srv.close();
@@ -440,6 +455,11 @@ if (!target) {
   console.error('Usage: check_orbital_behavioral.mjs <workspace_dir>');
   process.exit(2);
 }
-const result = await evaluateBehavioral(path.resolve(target));
+let result;
+try {
+  result = await evaluateBehavioral(path.resolve(target));
+} catch (err) {
+  result = { passed: false, requirements: { evaluatorError: { status: 'Fail', evidence: `evaluator crash: ${String(err?.message || err).slice(0, 240)}` } }, jsErrors: [], consoleErrors: [] };
+}
 console.log(JSON.stringify(result, null, 2));
 if (!result.passed) process.exit(1);

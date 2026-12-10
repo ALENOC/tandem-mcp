@@ -57,14 +57,16 @@ async function checkPortalVisual(wsDir) {
     await call('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` });
     await new Promise((r) => setTimeout(r, 900));
 
-    // Sample at a deterministic instant: reset + pause, wait 2 frames
+    // Sample at a deterministic instant: reset + pause, found by visible label (the prompt names no ids)
     await call('Runtime.evaluate', {
       expression: `(() => {
+        const label = (el) => (el.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || '').trim();
+        const btns = [...document.querySelectorAll('button, [role="button"]')];
         if (window.Engine3D && typeof window.Engine3D.reset === 'function') window.Engine3D.reset();
-        const bReset = document.getElementById('btnReset');
+        const bReset = btns.find((el) => /\\breset\\b/i.test(label(el)));
         if (bReset) bReset.click();
-        const bPause = document.getElementById('btnPause');
-        if (bPause && /pause/i.test(bPause.textContent)) bPause.click();
+        const bPause = btns.find((el) => /\\bpause\\b/i.test(label(el)));
+        if (bPause) bPause.click();
       })()`,
     });
     await new Promise((r) => setTimeout(r, 120));

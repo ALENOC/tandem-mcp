@@ -88,6 +88,7 @@ export async function evaluateBoidsBehavioral(wsDir) {
     '--headless=new', '--no-sandbox', '--disable-gpu', `--window-size=${W},${H}`,
     '--remote-debugging-port=0', `--user-data-dir=${userDir}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  chrome.on('error', () => {});
 
   const runtimeErrors = [];
   const consoleErrors = [];
@@ -246,7 +247,7 @@ export async function evaluateBoidsBehavioral(wsDir) {
     if (btnPlayPause) {
       const pBtn = (await snap()).btns.find((b) => /\b(play|pause|resume|avvia)\b/i.test(b.text));
       const beforePlay = await snap();
-      await clickXY(pBtn.x, pBtn.y);
+      if (pBtn) await clickXY(pBtn.x, pBtn.y);
       await sleep(450);
       const midPlay = await snap();
       await sleep(350);
@@ -254,15 +255,19 @@ export async function evaluateBoidsBehavioral(wsDir) {
       playPassed = beforePlay.canvas.hash !== midPlay.canvas.hash && midPlay.canvas.hash !== afterPlay.canvas.hash;
 
       const pauseBtn = afterPlay.btns.find((b) => /\b(play|pause|resume|pausa)\b/i.test(b.text));
-      await clickXY(pauseBtn.x, pauseBtn.y);
-      await sleep(150);
-      const p1 = await snap();
-      await sleep(450);
-      const p2 = await snap();
-      pausePassed = p1.canvas.hash === p2.canvas.hash;
+      if (pauseBtn) {
+        await clickXY(pauseBtn.x, pauseBtn.y);
+        await sleep(150);
+        const p1 = await snap();
+        await sleep(450);
+        const p2 = await snap();
+        pausePassed = p1.canvas.hash === p2.canvas.hash;
+      } else {
+        checks.pause = { passed: false, reason: 'Play/Pause button not found after play' };
+      }
     }
     checks.play = { passed: playPassed };
-    checks.pause = { passed: pausePassed };
+    if (!checks.pause) checks.pause = { passed: pausePassed };
 
     // Click canvas to add boid + Reset
     const canvasPt = await evalJs(`(() => {

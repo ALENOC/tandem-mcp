@@ -4,6 +4,9 @@
 An attempt succeeds only when every repetition passes and it ended inside its budget. The report records
 the evaluator SHA-256 so the verdicts can be reproduced.
 
+When an arm has attempts with a missing cost, its cost_usd_total and cost_usd_per_success are null and
+cost_missing counts those attempts (no partial sum is reported).
+
 Usage: python reeval.py <out.json> <run_dir> [<run_dir> ...]
 """
 from __future__ import annotations
@@ -34,16 +37,26 @@ def main() -> int:
                 print(f"skip superseded {r['task']} p{r['pair']} {r['arm']}: {r['superseded']}")
                 continue
             ws = Path(r["workspace"])
-            verdicts = [TASKS[r["task"]]["evaluate"](ws) for _ in range(REPEATS)]
+            if r["task"] not in TASKS:
+                print(f"WARNING skip unknown task {r['task']!r} p{r['pair']} {r['arm']} in {run_dir.name}")
+                continue
+            verdicts = []
+            for _ in range(REPEATS):
+                try:
+                    verdicts.append(TASKS[r["task"]]["evaluate"](ws))
+                except Exception as exc:  # noqa: BLE001
+                    verdicts.append({"passed": False, "failed": ["evaluator_crash"], "reason": str(exc)[:300]})
             passed = all(v.get("passed") for v in verdicts)
             loc_jobs = (r.get("local") or {}).get("jobs", [])
             vr_statuses = [(j.get("visual_review") or {}).get("status") for j in loc_jobs if j.get("visual_review")]
             a = {
                 "run": run_dir.name, "task": r["task"], "arm": r["arm"], "pair": r["pair"],
-                "success": passed and not r.get("timed_out"), "verdicts_agree": len({bool(v.get("passed")) for v in verdicts}) == 1,
+                "success": passed and not r.get("timed_out") and not r.get("infra_error"), "verdicts_agree": len({bool(v.get("passed")) for v in verdicts}) == 1,
                 "failed_checks": sorted({f for v in verdicts for f in v.get("failed") or []}),
                 "timed_out": bool(r.get("timed_out")), "wall_seconds": r["wall_seconds"],
-                "cost_usd": r.get("total_cost_usd"), "usage": r.get("usage") or {}, "num_turns": r.get("num_turns"),
+                "cost_usd": r.get("total_cost_usd"),
+                "cost_missing": bool(r.get("cost_missing")) or r.get("total_cost_usd") is None,
+                "infra_error": bool(r.get("infra_error")), "usage": r.get("usage") or {}, "num_turns": r.get("num_turns"),
                 "tool_uses": r.get("tool_uses"), "local_tokens": (r.get("local") or {}).get("local_tokens", 0),
                 "local_jobs": [j.get("state") for j in loc_jobs],
                 "hints": sum(int(j.get("hints") or 0) for j in loc_jobs),
@@ -52,7 +65,7 @@ def main() -> int:
             }
             attempts.append(a)
             print(f"{a['task']:12} p{a['pair']} {a['arm']:7} success={a['success']} agree={a['verdicts_agree']} "
-                  f"cost={a['cost_usd']} wall={a['wall_seconds']} failed={a['failed_checks']}", flush=True)
+                  f"cost={a['cost_usd']}{' (MISSING)' if a['cost_missing'] else ''}{' INFRA' if a['infra_error'] else ''} wall={a['wall_seconds']} failed={a['failed_checks']}", flush=True)
 
     summary = {}
     for task in sorted({a["task"] for a in attempts}):
@@ -62,10 +75,11 @@ def main() -> int:
             if not rows:
                 continue
             ok = sum(a["success"] for a in rows)
-            costs = [a["cost_usd"] for a in rows]
-            total = None if any(c is None for c in costs) else round(sum(costs), 4)
+            missing = sum(1 for a in rows if a["cost_missing"] or a["cost_usd"] is None)
+            total = None if missing else round(sum(a["cost_usd"] for a in rows), 4)
             row[arm] = {
-                "attempts": len(rows), "successes": ok, "cost_usd_total": total,
+                "attempts": len(rows), "successes": ok, "cost_usd_total": total, "cost_missing": missing,
+                "infra_errors": sum(1 for a in rows if a["infra_error"]),
                 "cost_usd_per_success": round(total / ok, 4) if ok and total is not None else None,
                 "tokens_total": {k: sum(int(a["usage"].get(k) or 0) for a in rows) for k in TOKEN_KEYS},
                 "median_wall_seconds": round(statistics.median(a["wall_seconds"] for a in rows), 1),
@@ -80,6 +94,9 @@ def main() -> int:
         "reevaluated_at": datetime.now(timezone.utc).isoformat(), "repeats": REPEATS,
         "rule": "success = every repetition passes and the attempt ended inside its budget",
         "evaluator_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(ROOT.glob("check_*.mjs"))},
+        "tasks_fixtures_sha256": {
+            str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in [ROOT / "tasks.py", *sorted((ROOT / "fixtures").glob("*.txt"))]},
         "summary": summary, "attempts": attempts,
     }
     out.write_text(json.dumps(report, indent=2), encoding="utf-8")

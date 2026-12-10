@@ -68,6 +68,7 @@ async function evaluatePortalBehavioral(wsDir) {
     '--headless=new', '--no-sandbox', '--disable-gpu', `--window-size=${W},${H}`,
     '--remote-debugging-port=0', `--user-data-dir=${userDir}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  chrome.on('error', () => {});
 
   const runtimeErrors = [];
   const consoleErrors = [];
@@ -214,7 +215,7 @@ async function evaluatePortalBehavioral(wsDir) {
       evidence: startupOk ? '0 runtime/console errors' : `errors=${runtimeErrors.concat(consoleErrors).join('; ')}`,
     };
 
-    const motionOk = Boolean(s0.canvas && s0.canvas.cw > 0 && s0.canvas.ch > 0 && s0.canvas.hash !== s1.canvas.hash && runningDiff > 0.1);
+    const motionOk = Boolean(s0.canvas && s0.canvas.cw > 0 && s0.canvas.ch > 0 && s1.canvas && s0.canvas.hash !== s1.canvas.hash && runningDiff > 0.1);
     const canvasMotion = {
       status: motionOk ? 'passed' : 'failed',
       evidence: s0.canvas ? `size=${s0.canvas.cw}x${s0.canvas.ch}, diff=${runningDiff.toFixed(3)}, hash=${s0.canvas.hash}->${s1.canvas.hash}` : 'no canvas',
@@ -395,6 +396,17 @@ if (!target) {
   console.error('Usage: check_portal_behavioral.mjs <workspace_dir>');
   process.exit(2);
 }
-const res = await evaluatePortalBehavioral(path.resolve(target));
+let res;
+try {
+  res = await evaluatePortalBehavioral(path.resolve(target));
+} catch (err) {
+  const reason = `evaluator crash: ${String(err?.message || err).slice(0, 240)}`;
+  res = {
+    functional_passed: false, visual_passed: false,
+    startup: { status: 'not_evaluated', reason }, canvasMotion: { status: 'not_evaluated', reason },
+    interactions: { status: 'not_evaluated', reason }, visual: { status: 'not_evaluated', reason },
+    runtimeErrors: [], consoleErrors: [],
+  };
+}
 console.log(JSON.stringify(res, null, 2));
 process.exit(res.functional_passed ? 0 : 1);
