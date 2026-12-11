@@ -128,6 +128,9 @@ try {
 }
 """
 
+# Chromium where WEB_VERIFY looks for it: the Playwright cache, then /usr/bin/chromium
+VERIFY_BROWSER = any(Path.home().glob('.cache/ms-playwright/chromium-*/chrome-linux*/chrome')) or Path('/usr/bin/chromium').exists()
+
 CONSTRAINTS = [
     'Increment button (#inc) increments #count by 1 on each click.',
     'Reset button (#reset) resets #count to 0.',
@@ -182,44 +185,48 @@ try:
     ok('COVERAGE: incomplete_not_evaluated' in r1 and 'MISSING_PREREQUISITE:' in r1, f'bad receipt: {r1}')
     ok('exit=0 cmd=tandem:web_check' in r1 and 'COVERAGE: complete' not in r1, f'smoke check lost or overclaimed: {r1}')
 
-    # 2. Browser available (unjailed_checks=True) + genuinely broken interaction -> triggers repair, then passes
-    ws2 = tmp / 'ws_broken_inc'
-    ws2.mkdir()
-    (ws2 / 'index.html').write_text(WEB_STUB, encoding='utf-8')
-    (ws2 / 'scripts').mkdir()
-    (ws2 / 'scripts' / 'verify_ui.mjs').write_text(WEB_VERIFY, encoding='utf-8')
-    fake.script = [
-        # Broken #inc (does not update #count)
-        ('replace_in_file', {'path': 'index.html', 'old': '    // TODO: wire Increment and Reset', 'new': "    document.querySelector('#reset').addEventListener('click', () => { document.querySelector('#count').textContent = '0'; });"}),
-        ('finish', {
-            'summary': 'First attempt.',
-            'evidence': [
-                {'constraint': 1, 'path': 'index.html', 'quote': 'Increment'},
-                {'constraint': 2, 'path': 'index.html', 'quote': "document.querySelector('#reset').addEventListener"},
-            ],
-        }),
-        # Repair: fix #inc
-        ('replace_in_file', {'path': 'index.html', 'old': "    document.querySelector('#reset')", 'new': "    let n = 0;\n    document.querySelector('#inc').addEventListener('click', () => { n++; document.querySelector('#count').textContent = String(n); });\n    document.querySelector('#reset')"}),
-        ('finish', {
-            'summary': 'Fixed #inc and #reset.',
-            'evidence': [
-                {'constraint': 1, 'path': 'index.html', 'quote': "document.querySelector('#inc').addEventListener"},
-                {'constraint': 2, 'path': 'index.html', 'quote': "document.querySelector('#reset').addEventListener"},
-            ],
-        }),
-    ]
-    jid2 = 'broken-ui-repair'
-    (store.JOBS / jid2).mkdir(parents=True, exist_ok=True)
-    t2 = agent.Task(
-        jid2, store.JOBS / jid2, 'Update index.html for #inc and #reset',
-        sandbox.Workspace(str(ws2), ['index.html'], [], []),
-        verify=['node scripts/verify_ui.mjs'], max_steps=8, max_repairs=2, baseline=False,
-        constraints=CONSTRAINTS, require_proof=True, unjailed_checks=True,
-    )
-    st2 = t2.run()
-    r2 = host_runner.attach_and_wait(jid2, data_dir=store.DATA, poll_interval_s=0.05, timeout_s=5.0)['summary']
-    ok(st2 == 'verified' and t2.repairs == 1, f'expected verified after 1 repair, got state={st2} repairs={t2.repairs}')
-    ok('COVERAGE: complete (2/2 contract requirements verified:' in r2, f'expected complete after repair: {r2}')
+    # 2. Browser available (unjailed_checks=True) + genuinely broken interaction -> triggers repair, then passes.
+    # The verifier looks for Chromium where it does (Playwright cache, then /usr/bin/chromium); skipped without it.
+    if not VERIFY_BROWSER:
+        print('SKIP case 2: no Chromium where verify_ui.mjs looks for it')
+    else:
+        ws2 = tmp / 'ws_broken_inc'
+        ws2.mkdir()
+        (ws2 / 'index.html').write_text(WEB_STUB, encoding='utf-8')
+        (ws2 / 'scripts').mkdir()
+        (ws2 / 'scripts' / 'verify_ui.mjs').write_text(WEB_VERIFY, encoding='utf-8')
+        fake.script = [
+            # Broken #inc (does not update #count)
+            ('replace_in_file', {'path': 'index.html', 'old': '    // TODO: wire Increment and Reset', 'new': "    document.querySelector('#reset').addEventListener('click', () => { document.querySelector('#count').textContent = '0'; });"}),
+            ('finish', {
+                'summary': 'First attempt.',
+                'evidence': [
+                    {'constraint': 1, 'path': 'index.html', 'quote': 'Increment'},
+                    {'constraint': 2, 'path': 'index.html', 'quote': "document.querySelector('#reset').addEventListener"},
+                ],
+            }),
+            # Repair: fix #inc
+            ('replace_in_file', {'path': 'index.html', 'old': "    document.querySelector('#reset')", 'new': "    let n = 0;\n    document.querySelector('#inc').addEventListener('click', () => { n++; document.querySelector('#count').textContent = String(n); });\n    document.querySelector('#reset')"}),
+            ('finish', {
+                'summary': 'Fixed #inc and #reset.',
+                'evidence': [
+                    {'constraint': 1, 'path': 'index.html', 'quote': "document.querySelector('#inc').addEventListener"},
+                    {'constraint': 2, 'path': 'index.html', 'quote': "document.querySelector('#reset').addEventListener"},
+                ],
+            }),
+        ]
+        jid2 = 'broken-ui-repair'
+        (store.JOBS / jid2).mkdir(parents=True, exist_ok=True)
+        t2 = agent.Task(
+            jid2, store.JOBS / jid2, 'Update index.html for #inc and #reset',
+            sandbox.Workspace(str(ws2), ['index.html'], [], []),
+            verify=['node scripts/verify_ui.mjs'], max_steps=8, max_repairs=2, baseline=False,
+            constraints=CONSTRAINTS, require_proof=True, unjailed_checks=True,
+        )
+        st2 = t2.run()
+        r2 = host_runner.attach_and_wait(jid2, data_dir=store.DATA, poll_interval_s=0.05, timeout_s=5.0)['summary']
+        ok(st2 == 'verified' and t2.repairs == 1, f'expected verified after 1 repair, got state={st2} repairs={t2.repairs}')
+        ok('COVERAGE: complete (2/2 contract requirements verified:' in r2, f'expected complete after repair: {r2}')
 
     # 3. Generic app ENOENT (missing data file required by app) must remain a genuine defect (checks_failed), NOT not_evaluated
     ws3 = tmp / 'ws_app_enoent'
