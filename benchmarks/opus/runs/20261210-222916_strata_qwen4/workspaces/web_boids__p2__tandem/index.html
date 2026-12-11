@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boids</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    background: #070b14;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  #canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: #070b14;
+  }
+  #hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    background: rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    padding: 14px 18px;
+    color: #e8f1f8;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    user-select: none;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    min-width: 230px;
+  }
+  #hud .title {
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.4px;
+    margin-bottom: 8px;
+    color: #ffffff;
+  }
+  #hud .stats {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 12px;
+    color: #cfe3f5;
+  }
+  #hud .controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  #hud .controls button {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #e8f1f8;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  #hud .controls button:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  #hud .controls button:active {
+    background: rgba(255, 255, 255, 0.3);
+  }
+  #hud .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #hud input[type="range"] {
+    flex: 1;
+    accent-color: #4dd7ff;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div id="hud">
+  <div class="title">Boids</div>
+  <div class="stats">
+    <span id="fps">FPS: 0</span>
+    <span id="count">Boids: 0</span>
+    <span id="speedLabel">Velocità: 1.0x</span>
+  </div>
+  <div class="controls">
+    <button id="playBtn" type="button">Play</button>
+    <button id="stepBtn" type="button">Step</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+  <div class="slider-row">
+    <input type="range" id="speed" min="0.5" max="3.0" step="0.1" value="1">
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("canvas");
+  var ctx = canvas.getContext("2d", { alpha: false });
+
+  var playBtn = document.getElementById("playBtn");
+  var stepBtn = document.getElementById("stepBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var speedInput = document.getElementById("speed");
+  var fpsEl = document.getElementById("fps");
+  var countEl = document.getElementById("count");
+  var speedLabel = document.getElementById("speedLabel");
+
+  // --- Config ---
+  var NUM_BOIDS = 60;
+  var PERCEPTION = 60;   // raggio di vicinato
+  var SEP_RADIUS = 26;   // raggio di separazione
+  var MAX_SPEED = 3;     // velocità massima (px per passo a speed=1)
+  var MAX_FORCE = 0.08;  // forza massima
+  var SEP_WEIGHT = 1.6;
+  var ALI_WEIGHT = 1.0;
+  var COH_WEIGHT = 0.9;
+
+  var width = 0, height = 0, dpr = 1;
+  var boids = [];
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    // gestisci devicePixelRatio ma limita il backing store per evitare OOM
+    dpr = window.devicePixelRatio || 1;
+    var maxPixels = 1280 * 800;
+    var total = width * height * dpr * dpr;
+    if (total > maxPixels) {
+      dpr = Math.max(1, dpr * Math.sqrt(maxPixels / total));
+    }
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // mantieni i boids dentro i nuovi limiti
+    for (var i = 0; i < boids.length; i++) {
+      var b = boids[i];
+      b.x = ((b.x % width) + width) % width;
+      b.y = ((b.y % height) + height) % height;
+    }
+  }
+
+  function makeBoid(x, y) {
+    var angle = Math.random() * Math.PI * 2;
+    var speed = 1.5 + Math.random() * 1.5;
+    return {
+      x: x,
+      y: y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      ax: 0,
+      ay: 0
+    };
+  }
+
+  function initBoids() {
+    boids.length = 0;
+    for (var i = 0; i < NUM_BOIDS; i++) {
+      boids.push(makeBoid(Math.random() * width, Math.random() * height));
+    }
+  }
+
+  // --- Fisica: separazione, allineamento, coesione ---
+  function stepPhysics() {
+    var n = boids.length;
+    var i, j, b, o;
+
+    for (i = 0; i < n; i++) {
+      b = boids[i];
+      var sepX = 0, sepY = 0, sepN = 0;
+      var aliX = 0, aliY = 0, aliN = 0;
+      var cohX = 0, cohY = 0, cohN = 0;
+
+      for (j = 0; j < n; j++) {
+        if (j === i) continue;
+        o = boids[j];
+        var dx = o.x - b.x;
+        var dy = o.y - b.y;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < PERCEPTION * PERCEPTION) {
+          aliX += o.vx; aliY += o.vy; aliN++;
+          cohX += o.x; cohY += o.y; cohN++;
+          if (d2 < SEP_RADIUS * SEP_RADIUS && d2 > 0) {
+            var d = Math.sqrt(d2);
+            sepX -= dx / d;
+            sepY -= dy / d;
+            sepN++;
+          }
+        }
+      }
+
+      var ax = 0, ay = 0, m, fx, fy, fm;
+
+      if (sepN > 0) {
+        sepX /= sepN; sepY /= sepN;
+        m = Math.hypot(sepX, sepY);
+        if (m > 0) {
+          fx = (sepX / m) * MAX_SPEED - b.vx;
+          fy = (sepY / m) * MAX_SPEED - b.vy;
+          fm = Math.hypot(fx, fy);
+          if (fm > MAX_FORCE) { fx = fx / fm * MAX_FORCE; fy = fy / fm * MAX_FORCE; }
+          ax += fx * SEP_WEIGHT;
+          ay += fy * SEP_WEIGHT;
+        }
+      }
+
+      if (aliN > 0) {
+        aliX /= aliN; aliY /= aliN;
+        m = Math.hypot(aliX, aliY);
+        if (m > 0) {
+          fx = (aliX / m) * MAX_SPEED - b.vx;
+          fy = (aliY / m) * MAX_SPEED - b.vy;
+          fm = Math.hypot(fx, fy);
+          if (fm > MAX_FORCE) { fx = fx / fm * MAX_FORCE; fy = fy / fm * MAX_FORCE; }
+          ax += fx * ALI_WEIGHT;
+          ay += fy * ALI_WEIGHT;
+        }
+      }
+
+      if (cohN > 0) {
+        cohX /= cohN; cohY /= cohN;
+        var cx = cohX - b.x;
+        var cy = cohY - b.y;
+        m = Math.hypot(cx, cy);
+        if (m > 0) {
+          fx = (cx / m) * MAX_SPEED - b.vx;
+          fy = (cy / m) * MAX_SPEED - b.vy;
+          fm = Math.hypot(fx, fy);
+          if (fm > MAX_FORCE) { fx = fx / fm * MAX_FORCE; fy = fy / fm * MAX_FORCE; }
+          ax += fx * COH_WEIGHT;
+          ay += fy * COH_WEIGHT;
+        }
+      }
+
+      b.ax = ax;
+      b.ay = ay;
+    }
+
+    // Integrazione + wrap-around
+    for (i = 0; i < n; i++) {
+      b = boids[i];
+      b.vx += b.ax;
+      b.vy += b.ay;
+      var sp = Math.hypot(b.vx, b.vy);
+      if (sp > MAX_SPEED) {
+        b.vx = b.vx / sp * MAX_SPEED;
+        b.vy = b.vy / sp * MAX_SPEED;
+      }
+      b.x += b.vx * app.speed;
+      b.y += b.vy * app.speed;
+      b.x = ((b.x % width) + width) % width;
+      b.y = ((b.y % height) + height) % height;
+    }
+  }
+
+  // --- Rendering ---
+  function drawBoid(b) {
+    var angle = Math.atan2(b.vy, b.vx);
+    var size = 9;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.6, size * 0.55);
+    ctx.lineTo(-size * 0.35, 0);
+    ctx.lineTo(-size * 0.6, -size * 0.55);
+    ctx.closePath();
+    ctx.fillStyle = "#4dd7ff";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.fillStyle = "#070b14";
+    ctx.fillRect(0, 0, width, height);
+    for (var i = 0; i < boids.length; i++) {
+      drawBoid(boids[i]);
+    }
+  }
+
+  // --- HUD ---
+  function updateCount() {
+    countEl.textContent = "Boids: " + boids.length;
+  }
+  function updateSpeedLabel() {
+    speedLabel.textContent = "Velocità: " + app.speed.toFixed(1) + "x";
+  }
+  function updatePlayBtn() {
+    playBtn.textContent = app.paused ? "Play" : "Pause";
+  }
+
+  // --- App ---
+  var app = {
+    boids: boids,
+    paused: true,
+    speed: 1,
+    step: function () {
+      stepPhysics();
+    },
+    reset: function () {
+      initBoids();
+      app.paused = true;
+      updateCount();
+      updatePlayBtn();
+    },
+    togglePlay: function () {
+      app.paused = !app.paused;
+      updatePlayBtn();
+    },
+    addBoid: function (x, y) {
+      boids.push(makeBoid(x, y));
+      updateCount();
+    }
+  };
+  window.app = app;
+
+  // --- Loop: rendering sempre, fisica solo se non in pausa ---
+  var lastTime = performance.now();
+  var fpsAccum = 0, fpsCount = 0;
+
+  function loop(now) {
+    var dt = now - lastTime;
+    lastTime = now;
+    if (dt > 0) {
+      fpsAccum += dt;
+      fpsCount++;
+      if (fpsAccum >= 500) {
+        fpsEl.textContent = "FPS: " + Math.round(1000 / (fpsAccum / fpsCount));
+        fpsAccum = 0;
+        fpsCount = 0;
+      }
+    }
+    if (!app.paused) {
+      stepPhysics();
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // --- Eventi ---
+  playBtn.addEventListener("click", function () {
+    app.togglePlay();
+  });
+  stepBtn.addEventListener("click", function () {
+    app.step();
+  });
+  resetBtn.addEventListener("click", function () {
+    app.reset();
+  });
+  speedInput.addEventListener("input", function () {
+    app.speed = parseFloat(speedInput.value);
+    updateSpeedLabel();
+  });
+  canvas.addEventListener("click", function (e) {
+    var rect = canvas.getBoundingClientRect();
+    app.addBoid(e.clientX - rect.left, e.clientY - rect.top);
+  });
+  window.addEventListener("resize", resize);
+
+  // --- Avvio ---
+  resize();
+  initBoids();
+  updateCount();
+  updateSpeedLabel();
+  updatePlayBtn();
+  draw(); // disegna subito, anche in pausa
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

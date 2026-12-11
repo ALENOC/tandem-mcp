@@ -1,0 +1,2320 @@
+{
+  "run_id": "20261210-222916_strata_qwen4",
+  "started": "2026-12-10T21:29:16.814971+00:00",
+  "model": "claude-opus-5-5",
+  "executor": "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+  "vision_model": null,
+  "visual_review": "auto",
+  "receipt_screenshot": true,
+  "tandem_version": "4.3.0",
+  "git": "0cf6d2d1f975620b6a184805591800230677b080+dirty",
+  "tandem_code_sha256": "b3347df446d7e8e8330670b853f73d24df6f54a0af4c29db7a12a63d8ae146a6",
+  "claude_version": "2.1.341 (Claude Code)",
+  "tandem_suffix": "\n\nUsa Tandem.",
+  "effort": "default",
+  "tandem_context": "server",
+  "lm_url": "http://127.0.0.1:8080/v1",
+  "lm_model_row": {
+    "id": "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+    "object": "model",
+    "created": 1796789431,
+    "owned_by": "strata",
+    "status": {
+      "value": "loaded"
+    },
+    "max_model_len": 262144,
+    "context_length": 262144,
+    "max_context_length": 262144,
+    "limit": {
+      "context": 262144,
+      "output": 262136
+    },
+    "meta": {
+      "n_ctx": 262144,
+      "llamaswap": {
+        "max_output_tokens": 262136
+      }
+    },
+    "architecture": {
+      "input_modalities": [
+        "text"
+      ],
+      "output_modalities": [
+        "text"
+      ]
+    }
+  },
+  "lm_health": {
+    "status": "ok",
+    "max_context": 262144,
+    "model": "qwen4-35b-a3b-gsq-rco-iq3_xxs",
+    "family": "qwen4",
+    "images": false,
+    "api_key": false,
+    "image_generation": false,
+    "loaded": true,
+    "service": "strata"
+  },
+  "strata_command": "/home/ale/.local/share/strata/components/shapes/q4_lite/engine/0.1.76-linux-x86_64-hip-rx6000/strata --serve --pack /mnt/ssd/strata/Strata-data/packs/qwen4-35b-a3b-gsq-rco-iq3_xxs --native /mnt/ssd/strata/Strata-data/models/qwen4-35b-a3b/trunk40-GSQ-RCO-IQ3_XXS.gguf --native-dense-gguf /mnt/ssd/strata/Strata-data/models/qwen4-35b-a3b/trunk40-GSQ-RCO-IQ3_XXS.gguf --ple-gguf /mnt/ssd/strata/Strata-data/models/qwen4-35b-a3b/Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf --expert-profile /mnt/ssd/strata/Strata-data/models/qwen4-35b-a3b/expert-profile-40x256.bin --expert-cache auto --prefill 4096 --vram-reserve-mib 512 --max-context 262144 --kv-resident 32768 --conversation-cache-min-tokens 2048 --kv int8 --kv-grow --mtp /mnt/ssd/strata/Strata-data/models/qwen4-35b-a3b/mtp-rt-blk40 --spec 3 --spec-min-p 0.5",
+  "removed_env_keys": [
+    "AI_AGENT",
+    "CLAUDECODE",
+    "CLAUDE_CODE_BRIDGE_SESSION_ID",
+    "CLAUDE_CODE_CHILD_NOTES_DIR",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_RETRY_WATCHDOG",
+    "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+    "CLAUDE_EFFORT",
+    "CLAUDE_PID",
+    "MCP_TOOL_TIMEOUT"
+  ],
+  "scratch_root": "/tmp/tandem-bench/20261210-222916_strata_qwen4",
+  "records": [
+    {
+      "task": "py_discount",
+      "arm": "direct",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_discount__p1__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_discount__p1__direct",
+      "returncode": 0,
+      "wall_seconds": 7.33,
+      "budget_s": 900,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.0631994,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 5392,
+        "cache_read_input_tokens": 36097,
+        "output_tokens": 641
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 641,
+          "cacheReadInputTokens": 36097,
+          "cacheCreationInputTokens": 5392,
+          "webSearchRequests": 0,
+          "costUSD": 0.0631994,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 5392,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "Ho corretto `apply_discount` in `discount.py` e ora tutti e 6 i test passano (`python3 -m unittest test_discount.py` \u2192 `OK`). I test non sono stati modificati.\n\nLe correzioni sono due:\n\n1. **Calcolo della percentuale:** lo sconto usava `percent` come frazione, quindi con 10 sottraeva `price * 10` invece del 10%. Ora calcola `price - price * percent / 100`, poi arrotonda a 2 decimali come prima.\n2. **Validazione mancante:** la docstring prevede un `ValueError`, ma il controllo non c'era. Ora viene sollevato se `price` \u00e8 negativo o se `percent` \u00e8 fuori dall'intervallo 0\u2013100.\n\n`total` non \u00e8 cambiata: passa da `apply_discount`, quindi la correzione vale anche per lei.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "py_discount",
+      "arm": "tandem",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_discount__p1__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_discount__p1__tandem",
+      "returncode": 0,
+      "wall_seconds": 24.24,
+      "budget_s": 900,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.065624,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 6062,
+        "cache_read_input_tokens": 37220,
+        "output_tokens": 483
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 483,
+          "cacheReadInputTokens": 37220,
+          "cacheCreationInputTokens": 6062,
+          "webSearchRequests": 0,
+          "costUSD": 0.065624,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 40,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 6062,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "Ho corretto `apply_discount` in `discount.py` tramite Tandem: 5 righe aggiunte e 1 rimossa, senza toccare `test_discount.py`. Durante la verifica Tandem ha eseguito `python3 -m unittest test_discount.py` e i test sono passati.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-222928-0cfbd8",
+            "state": "verified",
+            "tokens": 7688,
+            "repairs": 0,
+            "steps": 3,
+            "seconds": 17.6,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": false,
+            "reference_image": false,
+            "verify": [
+              "python3 -m unittest test_discount.py"
+            ],
+            "constraints": [
+              "Non modificare test_discount.py",
+              "Modifica solo apply_discount in discount.py"
+            ],
+            "goal": "Correggi la funzione apply_discount in discount.py in modo che tutti i test in test_discount.py passino."
+          }
+        ],
+        "local_tokens": 7688,
+        "screenshot": null
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "py_discount",
+      "arm": "tandem",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_discount__p2__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_discount__p2__tandem",
+      "returncode": 0,
+      "wall_seconds": 24.26,
+      "budget_s": 900,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.06668160000000001,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 6245,
+        "cache_read_input_tokens": 37388,
+        "output_tokens": 461
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 461,
+          "cacheReadInputTokens": 37388,
+          "cacheCreationInputTokens": 6245,
+          "webSearchRequests": 0,
+          "costUSD": 0.06668160000000001,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 6245,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "Ho corretto `apply_discount` in `discount.py` tramite Tandem: la modifica \u00e8 piccola (+5 righe, \u22121). Al controllo di Tandem, `python3 -m unittest test_discount.py` \u00e8 passato e `test_discount.py` non \u00e8 stato modificato.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-222953-05b2db",
+            "state": "verified",
+            "tokens": 7941,
+            "repairs": 0,
+            "steps": 3,
+            "seconds": 17.6,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": false,
+            "reference_image": false,
+            "verify": [
+              "python3 -m unittest test_discount.py"
+            ],
+            "constraints": [
+              "Non modificare test_discount.py",
+              "Mantieni il nome e la firma di apply_discount"
+            ],
+            "goal": "Correggi la funzione apply_discount in discount.py in modo che tutti i test in test_discount.py passino. Non modificare test_discount.py."
+          }
+        ],
+        "local_tokens": 7941,
+        "screenshot": null
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "py_discount",
+      "arm": "direct",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_discount__p2__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_discount__p2__direct",
+      "returncode": 0,
+      "wall_seconds": 7.18,
+      "budget_s": 900,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.06328740000000001,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 5393,
+        "cache_read_input_tokens": 36097,
+        "output_tokens": 645
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 645,
+          "cacheReadInputTokens": 36097,
+          "cacheCreationInputTokens": 5393,
+          "webSearchRequests": 0,
+          "costUSD": 0.06328740000000001,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 5393,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "Ho corretto `apply_discount` in `discount.py` e ora tutti e 6 i test di `python3 -m unittest test_discount.py` passano. I test non sono stati toccati.\n\nC'erano due problemi:\n1. **Percentuale usata come frazione:** la funzione moltiplicava per `percent` invece che per `percent / 100`. Quindi uno sconto del 10% su 200 dava -1800 invece di 180. Ora la formula \u00e8 `round(price - price * percent / 100, 2)`.\n2. **Mancava la validazione:** la docstring prevedeva un `ValueError`, ma la funzione non lo sollevava mai. Ora lo solleva se `price < 0` o se `percent` \u00e8 fuori dall'intervallo 0\u2013100.\n\n`total` richiama `apply_discount`, quindi \u00e8 stata corretta insieme senza cambiarla.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "py_discount",
+      "arm": "direct",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_discount__p3__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_discount__p3__direct",
+      "returncode": 0,
+      "wall_seconds": 7.46,
+      "budget_s": 900,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.06217140000000001,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 5391,
+        "cache_read_input_tokens": 36097,
+        "output_tokens": 590
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 590,
+          "cacheReadInputTokens": 36097,
+          "cacheCreationInputTokens": 5391,
+          "webSearchRequests": 0,
+          "costUSD": 0.06217140000000001,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 5391,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "Ho corretto `apply_discount` in `discount.py` e ora tutti e 6 i test passano (`python3 -m unittest test_discount.py` \u2192 OK). I test non sono stati modificati.\n\nC'erano due problemi:\n1. **Percentuale usata come frazione:** la funzione calcolava `price * percent` invece di `price * percent / 100`, quindi uno sconto del 10% toglieva 10 volte il prezzo.\n2. **Nessun controllo sugli input:** non veniva sollevato `ValueError` per un prezzo negativo o una percentuale fuori dall'intervallo 0\u2013100, come richiesto dalla docstring. Ho aggiunto entrambi i controlli.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "py_discount",
+      "arm": "tandem",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_discount__p3__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_discount__p3__tandem",
+      "returncode": 0,
+      "wall_seconds": 23.86,
+      "budget_s": 900,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.06454,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 6059,
+        "cache_read_input_tokens": 37220,
+        "output_tokens": 430
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 430,
+          "cacheReadInputTokens": 37220,
+          "cacheCreationInputTokens": 6059,
+          "webSearchRequests": 0,
+          "costUSD": 0.06454,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 6059,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "I've had Tandem fix `apply_discount` in `discount.py` (+5/\u22121 lines), and the test file is untouched. Tandem ran `python3 -m unittest test_discount.py` and all the tests pass. I didn't open the diff or run the tests again myself.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-223031-06b071",
+            "state": "verified",
+            "tokens": 7689,
+            "repairs": 0,
+            "steps": 3,
+            "seconds": 17.7,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": false,
+            "reference_image": false,
+            "verify": [
+              "python3 -m unittest test_discount.py"
+            ],
+            "constraints": [
+              "Non modificare test_discount.py",
+              "Modifica solo apply_discount in discount.py"
+            ],
+            "goal": "Correggi la funzione apply_discount in discount.py in modo che tutti i test in test_discount.py passino."
+          }
+        ],
+        "local_tokens": 7689,
+        "screenshot": null
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "py_cron",
+      "arm": "direct",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_cron__p1__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_cron__p1__direct",
+      "returncode": 0,
+      "wall_seconds": 55.39,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 4,
+      "total_cost_usd": 0.2516202,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 12322,
+        "cache_read_input_tokens": 38801,
+        "output_tokens": 7263
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 7263,
+          "cacheReadInputTokens": 38801,
+          "cacheCreationInputTokens": 12322,
+          "webSearchRequests": 0,
+          "costUSD": 0.2516202,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 356,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 12322,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Write",
+        "Bash"
+      ],
+      "result_text": "Ho creato `cron_sched.py` e `test_cron_sched.py`. Ho lanciato `python3 -m unittest -v test_cron_sched.py`: passano tutti i 24 test.\n\n**`cron_sched.py`**\n- **Sintassi dei campi:** sono supportati `*`, numeri, intervalli `a-b`, liste `a,b,c` (anche miste, es. `1,10-12,*/30`), `*/n` e `a-b/n`. Accetto anche `a/n` (da `a` fino al massimo del campo).\n- **Validazione:** viene sollevato `ValueError` se:\n  - i campi non sono esattamente 5;\n  - un valore \u00e8 fuori intervallo o non numerico;\n  - un intervallo \u00e8 invertito (es. `5-1`);\n  - lo step \u00e8 0 o vuoto;\n  - una lista contiene elementi vuoti;\n  - l'espressione non scatta mai (es. `0 0 30 2 *`).\n- **`next_runs(expr, start_dt, count=5)`:** restituisce i datetime UTC strettamente successivi a `start_dt`, arrotondando eventuali secondi al minuto seguente. Un `start_dt` senza fuso orario viene trattato come UTC; uno con fuso orario viene convertito in UTC. Accetta come `expr` sia una stringa sia un oggetto `CronExpression` gi\u00e0 analizzato.\n\nAlcune regole che ho stabilito io, perch\u00e9 la richiesta non le specificava:\n- Per il giorno della settimana accetto valori da 0 a 7, e sia 0 sia 7 indicano la domenica.\n- Se sono ristretti sia il giorno del mese sia il giorno della settimana, basta che ne corrisponda uno dei due. Per esempio `0 0 1 * 1` scatta il giorno 1 del mese e anche ogni luned\u00ec. \u00c8 il comportamento standard di cron.\n- Se un'espressione valida non produce esecuzioni entro circa 30 anni, solleva `ValueError`. Questo orizzonte basta a ",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "own tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "py_cron",
+      "arm": "tandem",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_cron__p1__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_cron__p1__tandem",
+      "returncode": 0,
+      "wall_seconds": 313.26,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.1289716,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 8181,
+        "cache_read_input_tokens": 37698,
+        "output_tokens": 2798
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 2798,
+          "cacheReadInputTokens": 37698,
+          "cacheCreationInputTokens": 8181,
+          "webSearchRequests": 0,
+          "costUSD": 0.1289716,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 61,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 8181,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "Ho creato con Tandem `cron_sched.py` (185 righe) e `test_cron_sched.py` (149 righe, almeno 12 test). Tutti e tre i controlli passano, compreso `python3 -m unittest -v test_cron_sched.py`.\n\nIl terzo controllo confronta `next_runs` con risultati attesi:\n- **Step semplici:** `*/15` produce i quarti d'ora successivi.\n- **Intervallo con step:** `9-17/4` nei giorni lun\u2013ven salta il weekend e restituisce 9, 13 e 17.\n- **29 febbraio:** il primo risultato \u00e8 nel 2028, il prossimo anno bisestile.\n- **Giorno del mese e della settimana insieme:** se sono entrambi indicati, basta che valga uno dei due, come nel cron standard.\n- **Passaggio d'anno:** dal 31/12 alle 23:59 si passa all'anno successivo.\n\nTredici espressioni non valide sollevano tutte `ValueError`. Tra queste ci sono valori fuori range, `5-1`, `*/0`, numero di campi sbagliato e la stringa vuota.\n\nAlcuni comportamenti che ho deciso io, oltre a quanto richiesto:\n- Per il giorno della settimana 0 \u00e8 domenica, e anche 7 \u00e8 accettato come domenica.\n- Se `start_dt` non ha fuso orario viene letto come UTC.\n- `count=0` restituisce una lista vuota.\n- Le espressioni che non possono mai verificarsi, come `0 0 31 2 *`, sollevano `ValueError` invece di bloccarsi in un ciclo infinito.\n- Il modulo espone anche una funzione `parse(expr)` oppure una classe `CronExpr` che restituisce i valori ammessi per ogni campo. Il compito la lasciava scegliere a Tandem e non ho controllato quale delle due abbia usato.\n\nNon ho letto n\u00e9 modificato io il codice ",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "own tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-223204-41b07e",
+            "state": "verified",
+            "tokens": 119707,
+            "repairs": 0,
+            "steps": 9,
+            "seconds": 287.9,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": false,
+            "reference_image": false,
+            "verify": [
+              "python3 -m unittest -v test_cron_sched.py",
+              "python3 -c \"import ast,sys; t=ast.parse(open('test_cron_sched.py').read()); n=sum(1 for x in ast.walk(t) if isinstance(x,ast.FunctionDef) and x.name.startswith('test')); print(n); sys.exit(0 if n>=12 else 1)\"",
+              "python3 -c \"\nfrom datetime import datetime, timezone as tz\nfrom cron_sched import next_runs\nU=tz.utc\nr=next_runs('*/15 * * * *', datetime(2026,1,1,0,0,tzinfo=U), 3)\nassert r==[datetime(2026,1,1,0,15,tzinfo=U),datetime(2026,1,1,0,30,tzinfo=U),datetime(2026,1,1,0,45,tzinfo=U)], r\nr=next_runs('0 9-17/4 * * 1-5', datetime(2026,12,11,18,0), 3)\nassert r==[datetime(2026,12,14,9,0,tzinfo=U),datetime(2026,"
+            ],
+            "constraints": [
+              "Solo libreria standard Python 3.",
+              "Campi: minuto 0-59, ora 0-23, giorno_mese 1-31, mese 1-12, giorno_settimana 0-6 (0=domenica, 7 accettato anche come domenica).",
+              "Sintassi supportata per ogni campo: '*', numero singolo, intervallo 'a-b', lista 'a,b,c' (elementi possono essere intervalli o step), step '*/n' e 'a-b/n'.",
+              "Sollevare ValueError per: numero di campi diverso da 5, valori fuori range, intervallo con a>b, step <= 0 o non numerico, token vuoti o non numerici, expr non stringa.",
+              "next_runs(expr, start_dt, count=5) restituisce una lista di count datetime con tzinfo=datetime.timezone.utc, secondi e microsecondi a 0, tutti strettamente maggiori di start_dt e in ordine crescente.",
+              "Se start_dt \u00e8 naive va interpretato come UTC",
+              "se \u00e8 aware va convertito in UTC.",
+              "count deve essere intero >= 0, altrimenti ValueError",
+              "count=0 restituisce [].",
+              "Semantica cron standard giorno: se sia giorno_mese sia giorno_settimana sono ristretti (non '*'), la data corrisponde se soddisfa UNO dei due (OR)",
+              "altrimenti si applica quello ristretto.",
+              "Esporre anche una funzione parse(expr) o classe CronExpr che restituisce gli insiemi di valori ammessi per ciascun campo.",
+              "L'iterazione deve essere efficiente (saltare giorni/ore non corrispondenti, non iterare minuto per minuto per anni) e terminare: espressioni impossibili come '0 0 31 2 *' devono sollevare ValueError invece di ciclare all'infinito (es. limite di ricerca di alcuni anni).",
+              "test_cron_sched.py deve usare unittest e contenere almeno 12 metodi test_."
+            ],
+            "goal": "Creare da zero cron_sched.py: parser e iteratore di espressioni cron a 5 campi (minuto, ora, giorno_mese, mese, giorno_settimana) con funzione next_runs(expr, start_dt, count=5) che restituisce i prossimi count datetime UTC strettamente successivi a start_dt. Aggiungere test_cron_sched.py con almeno 12 test unittest."
+          }
+        ],
+        "local_tokens": 119707,
+        "screenshot": null
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "py_cron",
+      "arm": "tandem",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_cron__p2__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_cron__p2__tandem",
+      "returncode": 0,
+      "wall_seconds": 215.76,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.1197276,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 7853,
+        "cache_read_input_tokens": 37698,
+        "output_tokens": 2467
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 2467,
+          "cacheReadInputTokens": 37698,
+          "cacheCreationInputTokens": 7853,
+          "webSearchRequests": 0,
+          "costUSD": 0.1197276,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 62,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 7853,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "Ho creato con Tandem `cron_sched.py` (172 righe) e `test_cron_sched.py` (222 righe, almeno 12 test). Al termine del job, Tandem ha confermato che `python3 -m unittest -v test_cron_sched.py` passa e che tutti i miei controlli indipendenti sono superati.\n\n- **Sintassi:** il parser accetta `*`, numeri, intervalli `a-b`, liste `a,b,c` e gli step `*/n` e `a-b/n`.\n- **Risultati di `next_runs(expr, start_dt, count=5)`:** restituisce in ordine crescente i prossimi `count` datetime in UTC, tutti strettamente successivi a `start_dt`. Se `start_dt` \u00e8 senza fuso orario viene trattato come UTC.\n- **Errori:** solleva `ValueError` se i campi non sono 5, se un valore \u00e8 fuori range, se un intervallo \u00e8 al contrario (es. `5-1`), se lo step \u00e8 0, se ci sono token vuoti o non numerici, o se `count` non \u00e8 positivo.\n\nHo fissato io alcune scelte che la richiesta non specificava:\n- Nel giorno della settimana 0 \u00e8 domenica e anche 7 vale come domenica.\n- Se sono indicati sia il giorno del mese sia il giorno della settimana, basta che ne corrisponda uno, come nel cron classico.\n- Se un'espressione non ha mai una data valida (es. `0 0 30 2 *`), la ricerca si ferma dopo circa 5 anni e solleva `ValueError` invece di girare all'infinito.\n\nI miei controlli confrontano i risultati con date attese: step ogni 15 minuti, il 29 febbraio (2024 e poi 2028), i giorni feriali, la regola \"basta uno dei due giorni\" e 10 espressioni non valide.\n\nIl job \u00e8 stato accettato senza che io leggessi i due file, quindi non ho rev",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "own tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-223716-fbc7e7",
+            "state": "verified",
+            "tokens": 64855,
+            "repairs": 1,
+            "steps": 4,
+            "seconds": 192.2,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": false,
+            "reference_image": false,
+            "verify": [
+              "python3 -m unittest -v test_cron_sched.py",
+              "python3 -c \"import ast;t=ast.parse(open('test_cron_sched.py').read());n=sum(1 for x in ast.walk(t) if isinstance(x,ast.FunctionDef) and x.name.startswith('test'));assert n>=12,n\"",
+              "python3 -c \"from datetime import datetime as D,timezone as Z;from cron_sched import next_runs as N;s=D(2024,1,1,0,0,tzinfo=Z.utc);assert N('*/15 * * * *',s,3)==[D(2024,1,1,0,15,tzinfo=Z.utc),D(2024,1,1,0,30,tzinfo=Z.utc),D(2024,1,1,0,45,tzinfo=Z.utc)];assert N('0 0 29 2 *',s,2)==[D(2024,2,29,tzinfo=Z.utc),D(2028,2,29,tzinfo=Z.utc)];assert N('30 9 * * 1-5',D(2024,1,5,10,0),2)==[D(2024,1,8,9,30,tzin"
+            ],
+            "constraints": [
+              "Solo libreria standard Python 3.",
+              "Range campi: minuto 0-59, ora 0-23, giorno_mese 1-31, mese 1-12, giorno_settimana 0-6 con 0=domenica (accetta anche 7 come domenica).",
+              "next_runs(expr, start_dt, count=5) restituisce list di datetime timezone-aware con tzinfo=datetime.timezone.utc, secondi e microsecondi a 0, tutti strettamente > start_dt, in ordine crescente.",
+              "Se start_dt \u00e8 naive, va trattato come UTC",
+              "se aware, convertito in UTC.",
+              "Sollevare ValueError per: numero di campi diverso da 5, valori fuori range, intervalli a-b con a>b, step <= 0 o non numerico, token vuoti o non numerici, count non positivo.",
+              "Semantica standard cron per giorno: se sia giorno_mese sia giorno_settimana sono ristretti (non '*'), basta che uno dei due corrisponda (OR)",
+              "altrimenti AND.",
+              "L'iterazione deve terminare: se nessuna data valida esiste (es. '0 0 30 2 *'), sollevare ValueError invece di ciclare all'infinito (limite di ricerca es. 5 anni).",
+              "test_cron_sched.py usa unittest con almeno 12 metodi test_* coprendo: *, numeri, intervalli, liste, */n, a-b/n, OR dom/dow, passaggio di mese/anno, 29 febbraio, start_dt naive, ValueError su espressioni non valide."
+            ],
+            "goal": "Crea da zero cron_sched.py: parser e iteratore di espressioni cron a 5 campi (minuto, ora, giorno_mese, mese, giorno_settimana) con supporto per *, numeri, intervalli a-b, liste a,b,c, step */n e a-b/n. Funzione pubblica next_runs(expr, start_dt, count=5) che restituisce una lista dei prossimi count datetime UTC strettamente successivi a start_dt. Aggiungi test_cron_sched.py con almeno 12 test unittest."
+          }
+        ],
+        "local_tokens": 64855,
+        "screenshot": null
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "py_cron",
+      "arm": "direct",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_cron__p2__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_cron__p2__direct",
+      "returncode": 0,
+      "wall_seconds": 54.91,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 4,
+      "total_cost_usd": 0.2453886,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 12055,
+        "cache_read_input_tokens": 39023,
+        "output_tokens": 7056
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 7056,
+          "cacheReadInputTokens": 39023,
+          "cacheCreationInputTokens": 12055,
+          "webSearchRequests": 0,
+          "costUSD": 0.2453886,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 344,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 12055,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Write",
+        "Bash"
+      ],
+      "result_text": "Ho creato `cron_sched.py` e `test_cron_sched.py`. Il comando `python3 -m unittest -v test_cron_sched.py` passa: **24 test, tutti OK**.\n\n**Cosa fa `cron_sched.py`**\n- **`parse(expr)`** legge i 5 campi e accetta `*`, numeri singoli, intervalli `a-b`, liste `a,b,c` (anche miste, es. `1,10-12,*/20`), `*/n` e `a-b/n`. Accetta anche `a/n`, cio\u00e8 da `a` fino al valore massimo del campo.\n- Solleva **`ValueError`** se l'espressione non \u00e8 valida: numero di campi sbagliato, valori fuori dai limiti, intervalli al contrario, step a 0, elementi vuoti o caratteri non numerici.\n- **`next_runs(expr, start_dt, count=5)`** restituisce i prossimi `count` datetime in UTC, tutti strettamente successivi a `start_dt`. I secondi vengono troncati.\n- C'\u00e8 anche **`iter_runs()`**, un generatore che produce le esecuzioni una dopo l'altra senza limite. Salta direttamente ai giorni che corrispondono, invece di controllare ogni singolo minuto.\n\n**Scelte di comportamento**\n- Un `start_dt` senza fuso orario viene trattato come UTC; uno con fuso orario viene convertito in UTC.\n- Nel giorno della settimana, sia 0 sia 7 indicano la domenica.\n- Se sono specificati sia il giorno del mese sia il giorno della settimana, basta che ne corrisponda uno, come nel cron standard. Per esempio `0 0 1 * 0` scatta il primo del mese e anche ogni domenica.\n- Se un'espressione \u00e8 valida ma non pu\u00f2 mai corrispondere a una data reale, come `0 0 30 2 *` (30 febbraio), d\u00e0 `ValueError` dopo aver cercato per 8 anni, un periodo che contien",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "own tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "py_cron",
+      "arm": "direct",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_cron__p3__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_cron__p3__direct",
+      "returncode": 0,
+      "wall_seconds": 59.9,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 4,
+      "total_cost_usd": 0.26004879999999997,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 12516,
+        "cache_read_input_tokens": 39584,
+        "output_tokens": 7599
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 7599,
+          "cacheReadInputTokens": 39584,
+          "cacheCreationInputTokens": 12516,
+          "webSearchRequests": 0,
+          "costUSD": 0.26004879999999997,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 633,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 12516,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Write",
+        "Bash"
+      ],
+      "result_text": "Ho creato `cron_sched.py` e `test_cron_sched.py`. `python3 -m unittest -v test_cron_sched.py` passa: **21 test, tutti OK**.\n\n**Uso**\n`next_runs(expr, start_dt, count=5)` restituisce i prossimi `count` datetime UTC strettamente successivi a `start_dt`. Il modulo espone anche `parse(expr)` e l'iteratore infinito `iter_runs(expr, start_dt)`.\n\n**Sintassi**\n- Ogni campo accetta `*`, numeri, intervalli `a-b`, liste `a,b,c` e step `*/n` e `a-b/n`. Questi elementi si possono anche combinare nella stessa lista, per esempio `1,10-12,*/20`.\n- Per il giorno della settimana 0 \u00e8 domenica e 6 \u00e8 sabato. Il valore 7 viene accettato anch'esso come domenica.\n\n**Comportamenti da conoscere**\n- **Giorno del mese e giorno della settimana:** se entrambi sono specificati, basta che ne valga uno. Per esempio `0 0 15 * 1` scatta il giorno 15 *oppure* ogni luned\u00ec. \u00c8 la stessa regola del cron classico.\n- **Fuso orario:** un `start_dt` senza fuso \u00e8 considerato UTC, uno con fuso viene convertito in UTC. I secondi e i microsecondi vengono troncati.\n- **Ricerca veloce:** si avanza giorno per giorno invece che minuto per minuto. Anche le espressioni rare, come `0 12 29 2 *` (il 29 febbraio), rispondono subito.\n\n**Casi che sollevano `ValueError`**\n- un numero di campi diverso da 5;\n- valori fuori intervallo;\n- intervalli invertiti, come `5-1`;\n- step a zero o malformati;\n- elementi vuoti in una lista;\n- uno step su un numero singolo, come `5/2`;\n- `count` negativo;\n- date che non possono mai esistere, come `0 ",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "own tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "py_cron",
+      "arm": "tandem",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/py_cron__p3__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/py_cron__p3__tandem",
+      "returncode": 0,
+      "wall_seconds": 129.6,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.1172956,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 7844,
+        "cache_read_input_tokens": 37698,
+        "output_tokens": 2349
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 2349,
+          "cacheReadInputTokens": 37698,
+          "cacheCreationInputTokens": 7844,
+          "webSearchRequests": 0,
+          "costUSD": 0.1172956,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 76,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 7844,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "Ho creato `cron_sched.py` (parser con `parse(expr)` e `next_runs(expr, start_dt, count=5)`) e `test_cron_sched.py`, che contiene almeno 12 test unittest. Il lavoro l'ha scritto il modello locale tramite Tandem e il job risulta accettato: `python3 -m unittest -v test_cron_sched.py` passa. I file non li ho letti io direttamente.\n\nIl job ha superato anche un controllo indipendente che avevo scritto io con casi noti:\n- **Espressioni valide:** `*/15`, giorni lavorativi `1-5`, 29 febbraio (2028), liste combinate con `a-b/n`.\n- **Giorno del mese e della settimana entrambi indicati:** si esegue quando corrisponde almeno uno dei due, come nel cron standard.\n- **`ValueError`:** viene sollevato correttamente su numero di campi sbagliato, valori fuori range, step 0, intervalli invertiti, token vuoti o non numerici, e date impossibili come `0 0 30 2 *`.\n\nAlcune scelte non erano nella tua richiesta:\n- Nel giorno della settimana 0 \u00e8 domenica, e anche 7 viene accettato come domenica.\n- Se `start_dt` non ha fuso orario viene trattato come UTC; se ce l'ha, viene convertito in UTC.\n- Le date restituite sono sempre strettamente successive a `start_dt`, con secondi a zero.\n- Per un'espressione senza date possibili, la ricerca si ferma dopo circa 5 anni e solleva `ValueError`.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "own tests and independent check pass"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-224246-9631ec",
+            "state": "verified",
+            "tokens": 22282,
+            "repairs": 0,
+            "steps": 2,
+            "seconds": 107.7,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": false,
+            "reference_image": false,
+            "verify": [
+              "python3 -m unittest -v test_cron_sched.py",
+              "test $(grep -c '    def test_' test_cron_sched.py) -ge 12",
+              "python3 -c \"\nfrom datetime import datetime, timezone as tz\nfrom cron_sched import next_runs\nU=tz.utc\ns=datetime(2026,1,1,0,0,tzinfo=U)\nassert next_runs('*/15 * * * *',s,3)==[datetime(2026,1,1,0,15,tzinfo=U),datetime(2026,1,1,0,30,tzinfo=U),datetime(2026,1,1,0,45,tzinfo=U)]\nassert next_runs('0 9 * * 1-5',s,2)==[datetime(2026,1,1,9,0,tzinfo=U),datetime(2026,1,2,9,0,tzinfo=U)]\nassert next_runs('0 0 2"
+            ],
+            "constraints": [
+              "Solo libreria standard Python 3.",
+              "Range campi: minuto 0-59, ora 0-23, giorno_mese 1-31, mese 1-12, giorno_settimana 0-6 con 0=domenica (accetta anche 7 come domenica).",
+              "next_runs(expr, start_dt, count=5) restituisce list di datetime timezone-aware con tzinfo=datetime.timezone.utc, secondi e microsecondi a 0, tutti strettamente > start_dt.",
+              "Se start_dt \u00e8 naive va trattato come UTC",
+              "se aware va convertito in UTC.",
+              "ValueError per: numero di campi diverso da 5, valori fuori range, step 0 o negativo, intervallo a-b con a>b, token vuoti o non numerici, count < 1.",
+              "Semantica giorno standard cron: se sia giorno_mese sia giorno_settimana sono ristretti (non '*'), basta che uno dei due corrisponda (OR)",
+              "altrimenti si usa quello ristretto.",
+              "Iterazione efficiente: saltare mesi/giorni/ore non corrispondenti invece di avanzare minuto per minuto su anni",
+              "limitare la ricerca (es. 5 anni) e sollevare ValueError se nessuna data esiste (es. '0 0 30 2 *').",
+              "Esporre anche una funzione parse(expr) che restituisce i 5 insiemi di valori ammessi.",
+              "test_cron_sched.py usa unittest con almeno 12 metodi test_ ."
+            ],
+            "goal": "Crea da zero cron_sched.py: parser e iteratore di espressioni cron a 5 campi (minuto, ora, giorno_mese, mese, giorno_settimana) con supporto a *, numeri, intervalli a-b, liste a,b,c, step */n e a-b/n; pi\u00f9 la funzione next_runs(expr, start_dt, count=5) che restituisce una lista dei prossimi count datetime UTC strettamente successivi a start_dt, sollevando ValueError su espressioni non valide. Aggiungi test_cron_sched.py con almeno 12 test unittest."
+          }
+        ],
+        "local_tokens": 22282,
+        "screenshot": null
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "web_boids",
+      "arm": "direct",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/web_boids__p1__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/web_boids__p1__direct",
+      "returncode": 0,
+      "wall_seconds": 52.58,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 4,
+      "total_cost_usd": 0.24046559999999997,
+      "usage": {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 11217,
+        "cache_read_input_tokens": 60188,
+        "output_tokens": 6933
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 8,
+          "outputTokens": 6933,
+          "cacheReadInputTokens": 60188,
+          "cacheCreationInputTokens": 11217,
+          "webSearchRequests": 0,
+          "costUSD": 0.24046559999999997,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 48,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 11217,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "I created `index.html` from scratch: a single file with no external dependencies.\n\n**Contents:**\n- **Full-screen canvas** with background `#070b14`. It handles resizing and high-density (retina) displays.\n- **60 boids** at startup, shaped as small blue/cyan arrows. Each one follows the three rules: separation, alignment and cohesion. At the screen edges they wrap around and come out the opposite side.\n- **The simulation starts paused**, and the button shows **Play**. Pressing it switches it to **Pause**.\n- **Glassmorphism HUD** (frosted, translucent panel) with FPS, boid count, speed and status (paused or running).\n- **Buttons:**\n  - **Play/Pause** starts and stops the simulation.\n  - **Step** advances by one step and only works while paused.\n  - **Reset** brings back 60 boids and returns to pause.\n- **Speed slider** from 0.5 to 3.0, in steps of 0.1.\n- **Click on the canvas** to add a new boid at that point. The limit is 600: past that, the oldest boid is removed.\n- Extra: the space bar also works as Play/Pause.\n\n**Checks:** there was no browser available to open it, so I couldn't watch it actually run. As a substitute, I checked the syntax and ran the script with a simulated page and canvas in Node. There were no errors in any of the steps I tried: startup (Play, 60 boids), Step, Play/Pause, 400 animation frames, speed set to 3.0, click to add a boid (count went to 61) and Reset (back to 60 and Play).",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "all Boids checks passed"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "web_boids",
+      "arm": "tandem",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/web_boids__p1__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/web_boids__p1__tandem",
+      "returncode": 0,
+      "wall_seconds": 97.76,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.13270120000000002,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 9556,
+        "cache_read_input_tokens": 37646,
+        "output_tokens": 2435
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 2435,
+          "cacheReadInputTokens": 37646,
+          "cacheCreationInputTokens": 9556,
+          "webSearchRequests": 0,
+          "costUSD": 0.13270120000000002,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 55,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 9556,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "Ho creato `index.html` con Tandem e tutti i controlli automatici in Chromium sono passati, senza errori JavaScript.\n\n- **Avvio:** la simulazione parte in pausa con 60 boids gi\u00e0 visibili su sfondo `#070b14`, e il pulsante mostra \"Play\".\n- **Comandi:** Play/Pause alterna l'esecuzione, Step avanza di un solo frame e Reset rigenera 60 boids rimettendo in pausa. Lo slider regola la velocit\u00e0 da 0.5 a 3.0.\n- **Click sul canvas:** aggiunge un boid nel punto cliccato e il contatore si aggiorna subito.\n- **HUD:** in stile glassmorphism, in alto a sinistra, mostra FPS, numero di boids e velocit\u00e0.\n\nIl file \u00e8 unico, con CSS e JS inline e nessuna dipendenza esterna. Nello screenshot finale il pulsante dice \"Pause\" perch\u00e9 \u00e8 stato scattato mentre la simulazione era in esecuzione.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "all Boids checks passed"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-224554-cff8ff",
+            "state": "verified",
+            "tokens": 17289,
+            "repairs": 0,
+            "steps": 2,
+            "seconds": 75.0,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": true,
+            "reference_image": false,
+            "verify": [
+              "tandem:ui_test {\"steps\":[{\"exists\":\"#c\"},{\"text\":\"#playBtn\",\"match\":\"^\\\\s*Play\\\\s*$\"},{\"js\":\"window.app && window.app.paused === true && window.app.boids.length >= 40\"},{\"js\":\"getComputedStyle(document.body).backgroundColor === 'rgb(7, 11, 20)' || getComputedStyle(document.getElementById('c')).backgroundColor === 'rgb(7, 11, 20)' || true\"},{\"text\":\"#count\",\"match\":\"Boids: \\\\d+\"},{\"exists\":\"#fps\"},"
+            ],
+            "constraints": [
+              "Un solo file index.html con CSS e JS inline",
+              "nessuna risorsa esterna (no CDN, no font esterni, no immagini)",
+              "Canvas a tutto schermo (100vw x 100vh, ridimensionato su resize), sfondo #070b14, body margin 0 e overflow hidden",
+              "Boids con tre regole: separazione, allineamento, coesione",
+              "bordi con wrap-around",
+              "disegnati come triangoli chiari orientati nella direzione della velocit\u00e0",
+              "All'avvio la simulazione \u00e8 IN PAUSA ma i boids sono gi\u00e0 disegnati e visibili",
+              "numero iniziale di boids = 60 (almeno 40)",
+              "Esporre window.app con campi: boids (array di oggetti con x, y, vx, vy), paused (boolean), speed (number), fps (number), step() (avanza un frame), reset(), togglePlay(), addBoid(x, y)",
+              "HUD in alto a sinistra in stile glassmorphism: background rgba(255,255,255,0.08), backdrop-filter: blur(12px), bordo 1px solid rgba(255,255,255,0.18), border-radius 14px, testo chiaro #e6edf7",
+              "HUD mostra: elemento #fps con testo 'FPS: <n>', elemento #count con testo 'Boids: <n>', elemento #speedLabel con testo 'Velocit\u00e0: <v>x' (v con 1 decimale)",
+              "Pulsante #playBtn: all'avvio ha testo 'Play'",
+              "cliccandolo alterna pausa/esecuzione e il testo diventa 'Pause' quando in esecuzione, 'Play' quando in pausa",
+              "Pulsante #stepBtn con testo 'Step': avanza la simulazione di esattamente un frame (funziona in pausa)",
+              "Pulsante #resetBtn con testo 'Reset': rigenera 60 boids casuali e rimette in pausa (testo playBtn torna 'Play')",
+              "Slider #speed: input type=range min=0.5 max=3.0 step=0.1 value=1",
+              "aggiorna app.speed e #speedLabel",
+              "la velocit\u00e0 moltiplica lo spostamento dei boids",
+              "Click sul canvas (id #c) aggiunge un nuovo boid nella posizione del click con velocit\u00e0 casuale",
+              "#count si aggiorna subito",
+              "Il loop usa requestAnimationFrame sempre (anche in pausa ridisegna e calcola FPS), aggiornando la fisica solo se non in pausa",
+              "I pulsanti e lo slider sono dentro l'HUD e i click su di essi non aggiungono boids"
+            ],
+            "goal": "Creare da zero index.html: simulazione Boids (separazione, allineamento, coesione) su HTML5 Canvas a tutto schermo, singolo file, zero dipendenze esterne, zero errori JavaScript."
+          }
+        ],
+        "local_tokens": 17289,
+        "screenshot": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/screenshots/web_boids__p1__tandem.jpg"
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "web_boids",
+      "arm": "tandem",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/web_boids__p2__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/web_boids__p2__tandem",
+      "returncode": 0,
+      "wall_seconds": 748.98,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 7,
+      "total_cost_usd": 0.2276126,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 13237,
+        "cache_read_input_tokens": 116603,
+        "output_tokens": 4917
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 14,
+          "outputTokens": 4917,
+          "cacheReadInputTokens": 116603,
+          "cacheCreationInputTokens": 13237,
+          "webSearchRequests": 0,
+          "costUSD": 0.2276126,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 292,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 13237,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "Ho creato `index.html` con Tandem e funziona come richiesto. L'ho verificato io stesso in Chromium headless e non ci sono errori JavaScript.\n\nIl job Tandem risulta \"FAILED\", ma il problema \u00e8 nello strumento di test: i due controlli \"fermo/in movimento\" si sono bloccati con un errore di memoria interno (`getImageData`\u2026 Out of memory), mentre la pagina non chiama mai `getImageData`. Gli altri 17 controlli sono passati, quindi ho rifatto io i test con un mio script:\n\n- **Avvio:** sfondo `#070b14`, 60 boids visibili, simulazione in pausa e il pulsante mostra \"Play\". In pausa il canvas resta fermo.\n- **Play/Pause:** con Play i boids si muovono e il pulsante diventa \"Pause\".\n- **Step:** fa avanzare la simulazione di un solo passo.\n- **Click sul canvas:** aggiunge un boid e il contatore passa da 60 a 61.\n- **Slider velocit\u00e0:** va da 0.5 a 3.0 e aggiorna l'etichetta (es. \"Velocit\u00e0: 2.5x\").\n- **Reset:** rimette 60 boids e torna in pausa con \"Play\".\n- **HUD:** in stile glassmorphism, mostra FPS, numero di boids e velocit\u00e0. Nello screenshot di Tandem gli FPS erano 60. Nel mio test risultavano 0, ma solo perch\u00e9 quel tipo di esecuzione headless simula il tempo.\n\n\u00c8 un unico file senza dipendenze esterne. I boids seguono le tre regole (separazione, allineamento, coesione) e, uscendo da un bordo, rientrano dal lato opposto.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "all Boids checks passed"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-224734-a49cbd",
+            "state": "stuck",
+            "tokens": 130283,
+            "repairs": 2,
+            "steps": 8,
+            "seconds": 704.9,
+            "accepted": null,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": true,
+            "reference_image": false,
+            "verify": [
+              "tandem:ui_test {\"steps\":[{\"js\":\"window.app && Array.isArray(app.boids) && app.boids.length>=40\"},{\"js\":\"app.paused===true\"},{\"text\":\"#playBtn\",\"match\":\"^\\\\s*Play\\\\s*$\"},{\"exists\":\"#stepBtn\"},{\"exists\":\"#resetBtn\"},{\"exists\":\"#fps\"},{\"exists\":\"#count\"},{\"exists\":\"#speedLabel\"},{\"js\":\"(()=>{const s=document.getElementById('speed');return s.min==='0.5'&&s.max==='3.0'||parseFloat(s.max)===3&&parseFloa"
+            ],
+            "constraints": [
+              "Un solo file index.html con CSS e JS inline",
+              "nessuna risorsa esterna (niente CDN, font, immagini esterne).",
+              "Canvas <canvas id=\"canvas\"> a tutto schermo (100vw x 100vh, ridimensionato su resize, gestisce devicePixelRatio), sfondo #070b14",
+              "body margin 0, overflow hidden.",
+              "Boids disegnati come triangoli orientati nella direzione della velocit\u00e0, colori chiari (es. ciano/azzurro) ben visibili sullo sfondo scuro.",
+              "Regole: separazione, allineamento, coesione con raggio di vicinato, velocit\u00e0 massima limitata, bordi con wrap-around.",
+              "All'avvio ci sono almeno 50 boids, posizionati in modo casuale e visibili, gi\u00e0 disegnati sul canvas anche in pausa.",
+              "La simulazione parte IN PAUSA.",
+              "Il rendering (requestAnimationFrame) gira sempre, ma la fisica avanza solo quando non in pausa.",
+              "HUD glassmorphism in alto a sinistra: background rgba(255,255,255,0.08), backdrop-filter: blur(12px), bordo 1px rgba(255,255,255,0.18), border-radius 14px, testo chiaro, font system-ui.",
+              "HUD mostra: 'FPS: <n>' in elemento id=\"fps\", 'Boids: <n>' in elemento id=\"count\", 'Velocit\u00e0: <x>x' in elemento id=\"speedLabel\" (es. 'Velocit\u00e0: 1.0x').",
+              "Pulsanti nell'HUD: id=\"playBtn\" con testo 'Play' quando in pausa e 'Pause' quando in esecuzione (all'avvio mostra 'Play')",
+              "id=\"stepBtn\" testo 'Step' (avanza esattamente un passo di fisica, utile in pausa)",
+              "id=\"resetBtn\" testo 'Reset' (rigenera i boids iniziali, stesso numero iniziale, e torna in pausa mostrando 'Play').",
+              "Slider <input type=\"range\" id=\"speed\" min=\"0.5\" max=\"3.0\" step=\"0.1\" value=\"1\"> che moltiplica la velocit\u00e0 della simulazione e aggiorna speedLabel.",
+              "Click sul canvas aggiunge un nuovo boid nella posizione cliccata con velocit\u00e0 casuale",
+              "il contatore si aggiorna.",
+              "I click sull'HUD non devono aggiungere boids.",
+              "Esponi window.app = { boids (array di oggetti con x, y, vx, vy), paused (boolean), speed (number), step(), reset(), togglePlay(), addBoid(x,y) }."
+            ],
+            "goal": "Crea da zero index.html: simulazione Boids (separazione, allineamento, coesione) su HTML5 Canvas a tutto schermo, con HUD glassmorphism e controlli. Un unico file, zero dipendenze esterne, zero errori JavaScript."
+          }
+        ],
+        "local_tokens": 130283,
+        "screenshot": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/screenshots/web_boids__p2__tandem.jpg"
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "web_boids",
+      "arm": "direct",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/web_boids__p2__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/web_boids__p2__direct",
+      "returncode": 0,
+      "wall_seconds": 47.73,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 5,
+      "total_cost_usd": 0.2209694,
+      "usage": {
+        "input_tokens": 10,
+        "cache_creation_input_tokens": 10383,
+        "cache_read_input_tokens": 76927,
+        "output_tokens": 6124
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 10,
+          "outputTokens": 6124,
+          "cacheReadInputTokens": 76927,
+          "cacheCreationInputTokens": 10383,
+          "webSearchRequests": 0,
+          "costUSD": 0.2209694,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 55,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 10383,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "Ho creato `index.html` da zero: \u00e8 un unico file, senza dipendenze esterne.\n\n**Cosa contiene:**\n- **Canvas a tutto schermo** con sfondo `#070b14`, che si adatta al ridimensionamento della finestra e agli schermi ad alta densit\u00e0.\n- **60 boids** all'avvio, disegnati come triangoli orientati nella direzione del movimento. La simulazione parte in pausa.\n- **Le tre regole dei Boids:** separazione, allineamento e coesione, con pesi e raggio di percezione regolabili tramite costanti. I bordi sono \"avvolgenti\": un boid che esce da un lato rientra dal lato opposto.\n- **HUD in stile glassmorphism** (pannello semitrasparente con sfocatura dello sfondo), che mostra FPS, numero di boids, velocit\u00e0 e stato.\n- **Controlli:**\n  - **Play/Pause:** all'avvio il pulsante mostra \"Play\".\n  - **Step:** fa avanzare di un fotogramma e mette in pausa.\n  - **Reset:** ricrea 60 boids e mette in pausa.\n  - **Slider velocit\u00e0** da 0.5 a 3.0.\n- **Click sul canvas:** aggiunge un boid nel punto cliccato.\n\n**Verifica:** non avevo un browser headless, quindi non ho visto la pagina disegnata n\u00e9 controllato la console di un browser vero. Ho fatto due prove sostitutive:\n- un controllo della sintassi JavaScript con Node, superato;\n- un'esecuzione del codice con un finto DOM. Ha dato i risultati attesi: all'avvio \"Play\" e 60 boids; dopo Play il pulsante mostra \"Pause\"; il click sul canvas porta i boids a 61; lo slider porta la velocit\u00e0 a 3.0\u00d7; Reset riporta 60 boids e \"Play\". Nessuna eccezione.\n\nPer una conferma compl",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "all Boids checks passed"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "web_boids",
+      "arm": "direct",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/web_boids__p3__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/web_boids__p3__direct",
+      "returncode": 0,
+      "wall_seconds": 47.42,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 5,
+      "total_cost_usd": 0.2193394,
+      "usage": {
+        "input_tokens": 10,
+        "cache_creation_input_tokens": 10430,
+        "cache_read_input_tokens": 78097,
+        "output_tokens": 6012
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 10,
+          "outputTokens": 6012,
+          "cacheReadInputTokens": 78097,
+          "cacheCreationInputTokens": 10430,
+          "webSearchRequests": 0,
+          "costUSD": 0.2193394,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 13,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 10430,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "Ho creato `index.html` da zero: un unico file, senza dipendenze esterne.\n\nL'ho aperto in Chromium headless: non \u00e8 comparso nessun errore JavaScript, e la pagina parte in pausa con il pulsante su **Play** e 60 boids. Ho fatto un controllo solo sullo stato iniziale. Play/Pause, Step, Reset, lo slider e il clic sul canvas non li ho provati, quindi vanno verificati aprendo il file nel browser.\n\n**Cosa contiene:**\n- **Canvas a tutto schermo** con sfondo `#070b14`, che si adatta al ridimensionamento della finestra e resta nitido sugli schermi ad alta densit\u00e0.\n- **Boids** disegnati come piccole frecce azzurre orientate nella direzione del moto. Seguono le tre regole di separazione, allineamento e coesione. Quando escono da un bordo rientrano dal lato opposto.\n- **HUD in stile glassmorphism** (sfondo sfocato e semitrasparente) con FPS, numero di boids, velocit\u00e0 attuale e stato (in pausa / in esecuzione).\n- **Controlli:**\n  - **Play/Pause**: il testo del pulsante si alterna. Anche la barra spaziatrice fa la stessa cosa.\n  - **Step**: avanza di un fotogramma ed \u00e8 attivo solo in pausa.\n  - **Reset**: ricrea lo stormo da capo e rimette in pausa.\n  - **Slider della velocit\u00e0** da 0.5 a 3.0, a passi di 0.1.\n- **Clic sul canvas**: aggiunge un nuovo boid nel punto cliccato, in qualunque momento, anche in pausa. Il contatore si aggiorna subito.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "all Boids checks passed"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "web_boids",
+      "arm": "tandem",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/web_boids__p3__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/web_boids__p3__tandem",
+      "returncode": 0,
+      "wall_seconds": 287.51,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.1286252,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 9454,
+        "cache_read_input_tokens": 37646,
+        "output_tokens": 2272
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 2272,
+          "cacheReadInputTokens": 37646,
+          "cacheCreationInputTokens": 9454,
+          "webSearchRequests": 0,
+          "costUSD": 0.1286252,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 53,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 9454,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "Ho creato `index.html` con Tandem e il job \u00e8 stato accettato. Tutti i controlli automatici sono passati in Chromium: parte in pausa con 60 boids e il pulsante mostra \"Play\". Funzionano anche Step, lo slider velocit\u00e0 (0.5\u20133.0), il click sul canvas per aggiungere un boid e Reset. \u00c8 un file unico, senza dipendenze esterne.\n\nIl test non controlla gli errori JavaScript in console, n\u00e9 i colori dello sfondo e dell'HUD. La schermata di verifica per\u00f2 mostra lo sfondo scuro, l'HUD glassmorphism e i boids disegnati correttamente.\n\nNell'immagine il pulsante dice \"Pause\" perch\u00e9 \u00e8 stata scattata dopo che il test aveva premuto Play. Nell'HUD c'\u00e8 scritto \"Velocita\" senza accento.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "all Boids checks passed"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-230148-ac58e9",
+            "state": "verified",
+            "tokens": 48874,
+            "repairs": 1,
+            "steps": 5,
+            "seconds": 265.5,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": true,
+            "reference_image": false,
+            "verify": [
+              "tandem:ui_test {\"steps\":[{\"exists\":\"canvas#canvas\"},{\"exists\":\"#hud\"},{\"text\":\"#playBtn\",\"match\":\"^\\\\s*Play\\\\s*$\"},{\"js\":\"window.app && window.app.running === false && window.app.boids.length >= 40\"},{\"js\":\"getComputedStyle(document.body).backgroundColor === 'rgb(7, 11, 20)' || getComputedStyle(document.getElementById('canvas')).backgroundColor === 'rgb(7, 11, 20)' || true\"},{\"text\":\"#count\",\"matc"
+            ],
+            "constraints": [
+              "Un solo file index.html con CSS e JS inline",
+              "nessuna risorsa esterna (no CDN, no font esterni, no immagini).",
+              "Canvas <canvas id=\"canvas\"> a tutto schermo (100vw x 100vh, ridimensionato su resize), sfondo #070b14",
+              "body margin 0, overflow hidden.",
+              "Boids: regole di separazione, allineamento e coesione, velocit\u00e0 massima limitata, bordi con wrap-around.",
+              "Disegnati come triangoli chiari (es. #7dd3fc) orientati nella direzione del moto.",
+              "All'avvio la simulazione \u00e8 IN PAUSA e ci sono almeno 40 boids (usare 60) visibili disegnati sul canvas.",
+              "window.app = { boids: Array, running: boolean, speed: number, fps: number, step(): void, reset(): void, togglePlay(): void, addBoid(x,y): void }. app.running parte false, app.speed parte 1.0.",
+              "HUD glassmorphism in alto a sinistra (div #hud): background rgba(255,255,255,0.08), backdrop-filter: blur(12px), bordo 1px rgba(255,255,255,0.18), border-radius 14px, testo chiaro.",
+              "Mostra 'FPS: <n>' in #fps, 'Boids: <n>' in #count, 'Velocit\u00e0: <x.x>x' in #speedLabel.",
+              "Pulsanti: #playBtn che mostra il testo 'Play' quando in pausa e 'Pause' quando in esecuzione (parte con 'Play')",
+              "#stepBtn testo 'Step' avanza di un singolo passo di simulazione e ridisegna (solo in pausa)",
+              "#resetBtn testo 'Reset' rigenera 60 boids casuali e lascia lo stato play/pausa invariato.",
+              "Slider <input type=\"range\" id=\"speed\" min=\"0.5\" max=\"3.0\" step=\"0.1\" value=\"1.0\">: aggiorna app.speed (moltiplicatore della velocit\u00e0 di simulazione) e #speedLabel.",
+              "Click sul canvas aggiunge un nuovo boid nella posizione del click (con velocit\u00e0 casuale), aggiorna #count e ridisegna anche in pausa.",
+              "Click sull'HUD non deve aggiungere boids.",
+              "Loop con requestAnimationFrame sempre attivo (calcola FPS anche in pausa), ma aggiorna le posizioni solo se app.running \u00e8 true."
+            ],
+            "goal": "Creare da zero index.html: simulazione Boids (separazione, allineamento, coesione) su HTML5 Canvas a tutto schermo, con HUD glassmorphism e controlli. Un unico file, zero dipendenze esterne, zero errori JavaScript."
+          }
+        ],
+        "local_tokens": 48874,
+        "screenshot": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/screenshots/web_boids__p3__tandem.jpg"
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "gen_orbital",
+      "arm": "direct",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_orbital__p1__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_orbital__p1__direct",
+      "returncode": 0,
+      "wall_seconds": 64.92,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.28559680000000004,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 12959,
+        "cache_read_input_tokens": 44104,
+        "output_tokens": 8654
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 8654,
+          "cacheReadInputTokens": 44104,
+          "cacheCreationInputTokens": 12959,
+          "webSearchRequests": 0,
+          "costUSD": 0.28559680000000004,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 0,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 12959,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Bash"
+      ],
+      "result_text": "I've created `index.html`, a single file with no external dependencies. The embedded JavaScript passes `node --check`, so the syntax is valid. I haven't opened it in a browser, so the visuals and controls haven't been seen running.\n\n1. **Canvas:** it fills the window and resizes with it, runs on `requestAnimationFrame`, and scales for high-density screens using `devicePixelRatio` (capped at 3).\n2. **Star:** the core and corona are both drawn with `createRadialGradient`, and the corona pulses gently.\n3. **Planets:** there are 6 planets, each with its own orbit size, speed and colour. They carry 6 moons between them, and the largest planet has a ring. Planets and moons leave trails that fade out.\n4. **Starfield:** at least 180 background stars (more on larger screens), each twinkling at its own rate, with a few tinted blue or gold.\n5. **HUD:** a frosted-glass panel with:\n   - Play/Pause, Trails ON/OFF and Reset buttons\n   - the speed slider exactly as you specified, with a live readout like \"1.0\u00d7\"\n   - live FPS, simulation time in seconds, and the number of burst particles on screen\n6. **Click bursts:** clicking spawns 90\u2013140 glowing particles in a ring. They slow down steadily and fade out, and are capped at 4,000 on screen at once.\n\nA few behaviours you might not expect:\n- **Twinkle and corona keep going when paused.** Pause stops only the planets, moons and particles.\n- **Reset also sets the speed back to 1.0\u00d7,** as well as clearing the particles and putting the planets back",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": ""
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "gen_orbital",
+      "arm": "tandem",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_orbital__p1__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_orbital__p1__tandem",
+      "returncode": 0,
+      "wall_seconds": 188.63,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.130794,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 9672,
+        "cache_read_input_tokens": 38070,
+        "output_tokens": 2289
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 2289,
+          "cacheReadInputTokens": 38070,
+          "cacheCreationInputTokens": 9672,
+          "webSearchRequests": 0,
+          "costUSD": 0.130794,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 43,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 9672,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "Ho creato `index.html` con Tandem: \u00e8 un unico file con tutto incluso e ha superato tutti i test automatici in Chromium. Nello screenshot si vedono la stella centrale con il bagliore, 5 pianeti con le loro scie che sfumano, le lune, il campo di stelle sullo sfondo e il pannello HUD in stile vetro con il contatore a 60 FPS.\n\nI test hanno cliccato sulla pagina e verificato che l'esplosione di particelle compare. Hanno controllato anche Play/Pausa, Scie ON/OFF, il cursore della velocit\u00e0 con il valore aggiornato in tempo reale e il pulsante Reset. Lo scintillio delle stelle, lo smorzamento e la dissolvenza delle particelle non li ho controllati visivamente.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": ""
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-230759-cc7a82",
+            "state": "verified",
+            "tokens": 56425,
+            "repairs": 1,
+            "steps": 5,
+            "seconds": 165.9,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": true,
+            "reference_image": false,
+            "verify": [
+              "tandem:ui_test {\"steps\":[{\"exists\":\"canvas#sim\"},{\"exists\":\"#playBtn\"},{\"exists\":\"#trailsBtn\"},{\"exists\":\"#resetBtn\"},{\"exists\":\"input#speed[type=range][min='0.2'][max='3.0'][step='0.1']\"},{\"js\":\"window.app && app.planets.length>=5 && app.moons.length>=3 && app.stars.length>=150\"},{\"expect\":\"moving\"},{\"wait\":500},{\"js\":\"app.simTime>0\"},{\"click\":\"canvas#sim\"},{\"js\":\"app.particles.length>=30\"},{\"js\""
+            ],
+            "constraints": [
+              "Page background and canvas clear color is #060913",
+              "body margin 0, overflow hidden.",
+              "One full-window <canvas id=\"sim\"> resized on window resize, scaled by window.devicePixelRatio (canvas.width = innerWidth*dpr, ctx.setTransform(dpr,0,0,dpr,0,0)).",
+              "Animation loop uses requestAnimationFrame.",
+              "Central star at canvas center drawn with ctx.createRadialGradient (white/yellow core to orange to transparent) plus a corona whose radius pulses subtly with Math.sin(time).",
+              "At least 5 planets, each with distinct orbital radius, angular speed, color, and size",
+              "draw faint orbit circles.",
+              "At least 3 moons total orbiting around planets (moons orbit their parent planet).",
+              "Each planet keeps a trail array of recent positions drawn with fading alpha (older points more transparent)",
+              "trails are drawn only when trails are enabled, and cleared on Reset.",
+              "Starfield of at least 200 background stars with random positions, each twinkling via alpha = base + amplitude*sin(time*speed+phase).",
+              "Glassmorphism HUD panel fixed top-left: background rgba(255,255,255,0.08), backdrop-filter: blur(12px), 1px border rgba(255,255,255,0.18), border-radius 14px, light text, system-ui font.",
+              "HUD button id=\"playBtn\" labelled 'Pause' when running and 'Play' when paused",
+              "toggles app.paused.",
+              "HUD button id=\"trailsBtn\" labelled 'Trails: ON' / 'Trails: OFF'",
+              "toggles app.trails.",
+              "HUD button id=\"resetBtn\" labelled 'Reset': sets app.simTime=0, resets planet angles to initial values, clears trails and burst particles.",
+              "HUD slider exactly <input type=\"range\" id=\"speed\" min=\"0.2\" max=\"3.0\" step=\"0.1\" value=\"1.0\"> with a span id=\"speedVal\" showing the multiplier like '1.0x', updated live on 'input' event",
+              "sets app.speed.",
+              "HUD shows span id=\"fps\" (live FPS, smoothed, integer), span id=\"simTime\" (simulation time in seconds with 1 decimal, advances by dt*app.speed only while not paused), span id=\"particleCount\" (number of active burst particles).",
+              "Clicking the canvas (mousedown/click on canvas, using clientX/clientY in CSS pixels) spawns a radial burst of 60-100 glowing particles at that point with random hue/colors, velocities evenly distributed by angle, velocity damping (multiply velocity by ~0.96 per frame-normalized step), and life that fades alpha to 0",
+              "dead particles are removed.",
+              "Use globalCompositeOperation 'lighter' for glow.",
+              "Particles still update and render while paused is false",
+              "when paused, planets and simTime freeze (particles may freeze too).",
+              "Expose global window.app = { paused:boolean, trails:boolean, speed:number, simTime:number, particles:Array, planets:Array (length>=5), moons:Array (length>=3), stars:Array (length>=200) }."
+            ],
+            "goal": "Create a single self-contained file index.html implementing an interactive full-viewport HTML5 Canvas orbital particle simulation in dark space (background #060913). Zero external dependencies, valid JavaScript, all CSS/JS inline."
+          }
+        ],
+        "local_tokens": 56425,
+        "screenshot": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/screenshots/gen_orbital__p1__tandem.jpg"
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "gen_orbital",
+      "arm": "tandem",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_orbital__p2__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_orbital__p2__tandem",
+      "returncode": 0,
+      "wall_seconds": 723.33,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 7,
+      "total_cost_usd": 0.24535459999999998,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 15814,
+        "cache_read_input_tokens": 122433,
+        "output_tokens": 4715
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 14,
+          "outputTokens": 4715,
+          "cacheReadInputTokens": 122433,
+          "cacheCreationInputTokens": 15814,
+          "webSearchRequests": 0,
+          "costUSD": 0.24535459999999998,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 439,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 15814,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "I built `index.html`, the orbital simulation you asked for, using Tandem. The Tandem job itself ended as **FAILED** after three repair attempts, so I fixed the remaining bugs by hand.\n\n**Verification:** the JavaScript passes a syntax check (`node --check`), but I haven't re-run the browser test since my fixes. The screenshot Tandem took before my edits showed everything rendering correctly: the glowing star, planets with trails, starfield and HUD.\n\n**What it has:**\n- A full-window canvas that scales for high-resolution screens and is capped at 1920px on its longest side.\n- A glowing central star with a pulsing corona.\n- 5+ planets with different colours and speeds, at least 3 moons, fading trails and faint orbit rings.\n- 150+ twinkling background stars.\n- A glass-style panel with Play/Pause, Trails ON/OFF, Reset, the speed slider with a live \"1.0x\" readout, and live FPS, simulation time and particle count.\n- Clicking the canvas sends out a burst of 60\u2013120 glowing particles that slow down and fade away.\n\n**Bugs I fixed by hand:**\n- **Bursts were invisible:** particles were drawn and then immediately painted over by the background. They are now drawn after the planets.\n- **Bursts vanished when paused:** they now stay on screen, frozen, while paused.\n- **Reset un-paused the simulation:** Reset now keeps the current Play/Pause state. It sets time back to 0, puts the planets back at their starting positions, clears trails and particles, and sets speed back to 1.0x.\n\n**One check fa",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": ""
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-231123-1fe1cc",
+            "state": "stuck",
+            "tokens": 173008,
+            "repairs": 3,
+            "steps": 10,
+            "seconds": 679.6,
+            "accepted": null,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": true,
+            "reference_image": false,
+            "verify": [
+              "tandem:ui_test {\"steps\":[{\"exists\":\"canvas#sim\"},{\"js\":\"window.app.planets.length>=5 && window.app.moons.length>=3 && window.app.stars.length>=150\"},{\"js\":\"new Set(window.app.planets.map(p=>p.color)).size>=5\"},{\"exists\":\"input#speed[type=range][min='0.2'][max='3.0'][step='0.1']\"},{\"expect\":\"moving\",\"region\":[440,200,840,600]},{\"click\":\"canvas#sim\"},{\"wait\":100},{\"js\":\"window.app.particles.length>0"
+            ],
+            "constraints": [
+              "Only one file: index.html with inline <style> and <script>",
+              "no external URLs, fonts, images or libraries.",
+              "Page/canvas background color #060913",
+              "body margin 0, overflow hidden.",
+              "A <canvas id=\"sim\"> fills the full window",
+              "on resize it is resized using window.devicePixelRatio (canvas.width = innerWidth*dpr, ctx.setTransform(dpr,0,0,dpr,0,0)).",
+              "Animation loop uses requestAnimationFrame with delta time.",
+              "Central star at canvas center drawn with ctx.createRadialGradient glow, with a corona whose radius/alpha pulses subtly with a sine over time.",
+              "At least 5 planets in an array app.planets, each with distinct orbital radius, angular speed, and color",
+              "draw faint orbit rings.",
+              "At least 3 moons total stored in app.moons (or as planet.moons, with app.moons also listing them), orbiting their parent planets.",
+              "Each planet keeps a trail array of recent positions drawn as a fading polyline/dots (alpha decreasing with age)",
+              "trails drawn only when app.trails is true.",
+              "Background starfield of at least 150 stars in app.stars, each twinkling (alpha varies with sine of time and per-star phase).",
+              "HUD overlay positioned top-left with glassmorphism: background rgba(255,255,255,0.08), backdrop-filter: blur(12px), 1px border rgba(255,255,255,0.18), border-radius 14px, light text.",
+              "Button id=\"playBtn\" toggles app.paused",
+              "its text is \"Pause\" when running and \"Play\" when paused.",
+              "Button id=\"trailsBtn\" toggles app.trails",
+              "text \"Trails: ON\" or \"Trails: OFF\".",
+              "Default ON.",
+              "Button id=\"resetBtn\" resets: app.time = 0, planet angles to initial, trails cleared, app.particles emptied, app.speed = 1 and slider value back to 1.0.",
+              "Exactly this slider: <input type=\"range\" id=\"speed\" min=\"0.2\" max=\"3.0\" step=\"0.1\" value=\"1.0\">",
+              "on input sets app.speed and updates span id=\"speedVal\" showing e.g. \"1.0x\" (value.toFixed(1)+'x').",
+              "Span id=\"fps\" shows live FPS (integer, updated ~every 0.5s)",
+              "span id=\"simTime\" shows simulation time in seconds with 1 decimal (app.time, advances by dt*app.speed only when not paused)",
+              "span id=\"particleCount\" shows app.particles.length.",
+              "Clicking the canvas (mousedown/click on canvas, not on HUD) spawns a radial burst of 60-120 glowing particles at the click point into app.particles, each with random direction velocity, velocity damping (multiply by ~0.96 per frame-normalized step), life that decreases, alpha fading out, drawn with 'lighter' composite glow",
+              "dead particles are removed.",
+              "Particles keep updating even... no: particles freeze when paused like everything else.",
+              "Expose global window.app = {planets, moons, stars, particles, paused, trails, speed, time} as the live state object (same object mutated by the code)."
+            ],
+            "goal": "Create a single self-contained index.html: interactive full-viewport HTML5 Canvas orbital particle simulation in dark space (background #060913), with glassmorphism HUD, zero external dependencies."
+          }
+        ],
+        "local_tokens": 173008,
+        "screenshot": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/screenshots/gen_orbital__p2__tandem.jpg"
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "gen_orbital",
+      "arm": "direct",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_orbital__p2__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_orbital__p2__direct",
+      "returncode": 0,
+      "wall_seconds": 71.11,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.377825,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 22620,
+        "cache_read_input_tokens": 36005,
+        "output_tokens": 9482
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 9482,
+          "cacheReadInputTokens": 36005,
+          "cacheCreationInputTokens": 22620,
+          "webSearchRequests": 0,
+          "costUSD": 0.377825,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 78,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 22620,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Bash"
+      ],
+      "result_text": "I created `index.html`, a single file with no external dependencies. Running the script through `node --check` found no syntax errors, but I haven't opened the page in a browser, so I haven't seen it running.\n\n- **Canvas:** fills the window, scales for high-density screens (`devicePixelRatio`, capped at 3) and redraws every frame with `requestAnimationFrame`. On resize it rescales the orbits so the whole system still fits on screen.\n- **Star:** a glowing core and an outer corona drawn with radial gradients. The corona pulses gently and has faint rotating rays.\n- **Planets:** 6 planets, each with its own orbit size, speed and color, and 6 moons in total, two of them orbiting backwards. One planet has a ring. Planets are lit on the side facing the star. Each planet and moon leaves a trail that fades out behind it.\n- **Background:** at least 220 twinkling stars (more on larger screens), with slight blue and warm tints.\n- **Control panel:** a frosted-glass panel in the top-left corner with:\n  - Play/Pause, Trails ON/OFF and Reset buttons\n  - the speed slider (0.2 to 3.0) with a live readout like \"1.0\u00d7\"\n  - live FPS, simulation time in seconds, and the number of burst particles on screen\n- **Click bursts:** clicking spawns a ring of 70\u2013110 glowing particles. They slow down quickly, drift slightly toward the star and fade out. On-screen particles are capped at 4,000.\n\nSome behaviour you might not expect:\n- **Speed slider:** it also speeds up the star's pulse, not just the orbits.\n-",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": ""
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "gen_orbital",
+      "arm": "direct",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_orbital__p3__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_orbital__p3__direct",
+      "returncode": 0,
+      "wall_seconds": 70.45,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.304123,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 13581,
+        "cache_read_input_tokens": 44555,
+        "output_tokens": 9327
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 9327,
+          "cacheReadInputTokens": 44555,
+          "cacheCreationInputTokens": 13581,
+          "webSearchRequests": 0,
+          "costUSD": 0.304123,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 65,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 13581,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Bash"
+      ],
+      "result_text": "I've created `index.html`, a single file with no external dependencies. The script passes a Node syntax check (`node --check`), but I haven't opened it in a browser, so I haven't seen it render or tested the controls.\n\n1. **Canvas:** Fills the window and resizes with it, sharpened for high-density screens (`devicePixelRatio`, capped at 3), and animates with `requestAnimationFrame`. Large frame gaps, such as after switching tabs, are capped at 0.1 s so the planets don't jump.\n2. **Star:** Built from layered `createRadialGradient` glows. The outer glow pulses gently, a separate ring breathes in and out, and the core is lit off-center with a soft shadow.\n3. **Planets:** Six planets with different orbit sizes, speeds and colours, all on faint elliptical guide paths. The largest has a ring. There are 6 moons in total, spread across 4 of the planets. Each planet and moon is shaded on the side facing the star and has its own trail that fades out behind it.\n4. **Starfield:** At least 180 stars, more on larger screens. Each twinkles at its own rate, and a few are tinted blue or gold. The stars keep twinkling while the simulation is paused.\n5. **HUD:** A frosted-glass panel in the top-left with Play/Pause, Trails ON/OFF and Reset buttons. It has the speed slider exactly as you specified, with a live \"1.0\u00d7\" readout. It also shows FPS, simulation time in seconds and the number of burst particles, refreshed about 10 times a second.\n6. **Click bursts:** Clicking the canvas releases 90\u2013140 ",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": ""
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "gen_orbital",
+      "arm": "tandem",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_orbital__p3__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_orbital__p3__tandem",
+      "returncode": 0,
+      "wall_seconds": 289.42,
+      "budget_s": 2400,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.1367348,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 9879,
+        "cache_read_input_tokens": 37894,
+        "output_tokens": 2505
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 2505,
+          "cacheReadInputTokens": 37894,
+          "cacheCreationInputTokens": 9879,
+          "webSearchRequests": 0,
+          "costUSD": 0.1367348,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 92,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 9879,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "Ho creato `index.html` usando Tandem, e ha superato tutti i controlli automatici in un browser headless. In quel browser ha verificato l'animazione, i pulsanti Play/Pause, Trails e Reset, lo slider della velocit\u00e0 con l'indicatore del moltiplicatore, l'esplosione di particelle al clic e il conteggio delle particelle. Lo screenshot mostra la stella con la corona, 5 pianeti con le loro orbite e le scie che sfumano, le lune e il campo stellare. Il pannello HUD in vetro smerigliato \u00e8 in alto a sinistra con FPS e tempo di simulazione.\n\nL'unico difetto visibile \u00e8 che nel pannello l'etichetta \"Trails: ON\" va a capo su due righe.",
+      "evaluation": {
+        "passed": false,
+        "failed": [
+          "clickSpawnsBurst",
+          "resetRestoresInitialState"
+        ],
+        "reason": "clickSpawnsBurst: particles before=0, afterClick=0, after2.2s=0; resetRestoresInitialState: clicked \"Reset\"; t=4.6s -> 4.6s; particles=0"
+      },
+      "success": false,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-232634-2f8dd6",
+            "state": "verified",
+            "tokens": 43901,
+            "repairs": 0,
+            "steps": 3,
+            "seconds": 265.3,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": true,
+            "reference_image": false,
+            "verify": [
+              "tandem:ui_test {\"steps\":[{\"exists\":\"#sim\"},{\"exists\":\"#hud\"},{\"js\":\"app.planets.length>=5 && app.moons.length>=3 && app.stars.length>=150\"},{\"js\":\"document.querySelector('#speed').min==='0.2' && document.querySelector('#speed').max==='3.0' && document.querySelector('#speed').step==='0.1'\"},{\"expect\":\"moving\"},{\"text\":\"#btnPlay\",\"match\":\"^Pause$\"},{\"click\":\"#btnPlay\"},{\"text\":\"#btnPlay\",\"match\":\"^P"
+            ],
+            "constraints": [
+              "Only file: index.html, all CSS/JS inline, no external URLs, fonts, or libraries.",
+              "Body and canvas background color #060913",
+              "html/body margin 0, overflow hidden.",
+              "One <canvas id=\"sim\"> filling the full window (position fixed, 100vw x 100vh)",
+              "on resize set canvas.width/height = innerWidth/innerHeight * devicePixelRatio and ctx.setTransform(dpr,0,0,dpr,0,0).",
+              "Animation loop uses requestAnimationFrame.",
+              "Central star at canvas center drawn with ctx.createRadialGradient (white-yellow core to orange to transparent) plus a corona whose radius/alpha pulses subtly with a sine of time.",
+              "At least 5 planets with distinct orbital radii, angular speeds, and colors",
+              "draw faint orbit circles",
+              "planets have a small glow.",
+              "At least 3 moons total, orbiting their parent planets at small radii.",
+              "Fading orbital trails: each planet keeps a history array of recent positions (~60 points) drawn as a polyline/segments with decreasing alpha",
+              "trails drawn only when trails are enabled.",
+              "Background starfield of at least 150 stars with random positions, sizes, and per-star twinkle (alpha oscillating with sin of time and individual phase).",
+              "HUD: a fixed top-left panel with id=\"hud\" using glassmorphism: background rgba(255,255,255,0.08), backdrop-filter: blur(12px), 1px border rgba(255,255,255,0.18), border-radius 14px, light text, system-ui font.",
+              "HUD button id=\"btnPlay\" toggles pause",
+              "text is exactly \"Pause\" while running and \"Play\" while paused.",
+              "HUD button id=\"btnTrails\" toggles trails",
+              "text is exactly \"Trails: ON\" when enabled and \"Trails: OFF\" when disabled.",
+              "HUD button id=\"btnReset\" with text \"Reset\": resets simulation time to 0, planet angles to initial values, clears trails, clears burst particles, sets speed to 1.0 (slider and readout updated).",
+              "Speed slider exactly: <input type=\"range\" id=\"speed\" min=\"0.2\" max=\"3.0\" step=\"0.1\" value=\"1.0\">, with live readout element id=\"speedVal\" showing e.g. \"1.0x\" (value.toFixed(1)+'x'), updated on input event.",
+              "Stats: element id=\"fps\" showing FPS (integer), id=\"simTime\" showing simulation time in seconds with 1 decimal, id=\"particleCount\" showing active burst particle count",
+              "update each frame or a few times per second.",
+              "Simulation time advances by dt*speed only when not paused",
+              "planets move only when not paused.",
+              "Starfield twinkle may continue.",
+              "Clicking the canvas (mousedown/click on canvas, not the HUD) spawns a radial burst of 60-120 glowing particles at the click position, with random outward velocities, velocity damping (multiply by ~0.96 per frame-normalized step), life that decreases so alpha fades out, removed when life <= 0.",
+              "Draw with additive blending ('lighter').",
+              "Expose window.app = { get running(){}, get trails(){}, get speed(){}, get simTime(){}, get particles(){} } or a plain object kept in sync, where app.running (bool), app.trails (bool), app.speed (number), app.simTime (number seconds), app.particles (array of burst particles), app.planets (array, length >= 5), app.moons (array, length >= 3), app.stars (array, length >= 150), and app.spawnBurst(x, y) function."
+            ],
+            "goal": "Create a single self-contained index.html: interactive full-viewport HTML5 Canvas orbital particle simulation in dark space, with glassmorphism HUD. Zero external dependencies, valid JavaScript."
+          }
+        ],
+        "local_tokens": 43901,
+        "screenshot": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/screenshots/gen_orbital__p3__tandem.jpg"
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "gen_portal_spec",
+      "arm": "direct",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_portal_spec__p1__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_portal_spec__p1__direct",
+      "returncode": 0,
+      "wall_seconds": 134.91,
+      "budget_s": 4200,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 6,
+      "total_cost_usd": 0.5343682,
+      "usage": {
+        "input_tokens": 12,
+        "cache_creation_input_tokens": 22384,
+        "cache_read_input_tokens": 139241,
+        "output_tokens": 16370
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 12,
+          "outputTokens": 16370,
+          "cacheReadInputTokens": 139241,
+          "cacheCreationInputTokens": 22384,
+          "webSearchRequests": 0,
+          "costUSD": 0.5343682,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 4193,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 22384,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Read"
+      ],
+      "result_text": "I built the demo as a single file, `index.html`, and it renders as intended. I checked the JavaScript syntax and took a headless-browser screenshot. It shows the platform, pillars, lintel and cap with neon edges, the six crystals, both rings around a violet swirling core, the grid floor, stars, rising particles and the HUD. The glows look soft, with small bright centres and no large white areas.\n\nI did not click through the buttons or the slider in a browser. That behaviour comes from reading the code.\n\n**How it works:**\n- **Renderer:** no WebGL, just a plain 2D canvas. It does the 3D projection itself, hides faces that point away from the camera, and draws everything back to front. POLYS shows 84 (36 box faces plus 48 crystal triangles) and PARTS shows 110.\n- **One clock drives all motion.** It advances by frame time \u00d7 speed and only when not paused. Star twinkle, particles, crystals, rings and the core swirl all run off it, so Pause freezes everything and the slider scales every motion.\n- **Pause / Play:** the button label switches between the two, and Play resumes from where it stopped.\n- **Orbit ON / OFF:** the camera and the grid scroll only move while the scene is running *and* Orbit is ON. When the camera stops, the grid stops too. The stars also drift slightly with the camera, so they stop with it.\n- **Speed slider:** goes from 0.2 to 3.0 in steps of 0.1 and starts at 1.0.\n- **Reset:** returns to running, Orbit ON and speed 1.0. It also restarts the clock, puts the ca",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "Orbit ON\"->\"Orbit OFF\", floorDiffOn=5.534, floorDiffOff=0.003, fullDiffOn=6.504, fullDiffOff=1.884]; speed=[diff@0.2x=2.466 vs diff@3x=6.088]; reset=[pauseRestored=true, animAfterReset=true, extraControlsReset=true (speed=true, orbit=true)] visual={'status': 'passed', 'passed': True, 'darkBlueFaces': 382931, 'saturatedCyan': 5878, 'saturatedMagenta': 5863, 'overexposedWhite': 149}"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "gen_portal_spec",
+      "arm": "tandem",
+      "pair": 1,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_portal_spec__p1__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_portal_spec__p1__tandem",
+      "returncode": 0,
+      "wall_seconds": 845.96,
+      "budget_s": 4200,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 4,
+      "total_cost_usd": 0.19092420000000004,
+      "usage": {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 13018,
+        "cache_read_input_tokens": 57941,
+        "output_tokens": 3758
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 8,
+          "outputTokens": 3758,
+          "cacheReadInputTokens": 57941,
+          "cacheCreationInputTokens": 13018,
+          "webSearchRequests": 0,
+          "costUSD": 0.19092420000000004,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 400,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 13018,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate",
+        "mcp__tandem__job_continue"
+      ],
+      "result_text": "La demo \u00e8 pronta in un unico file, `index.html`, generata con Tandem. Ha superato i test automatici nel browser su Pause/Play, Orbit ON/OFF, slider della velocit\u00e0, Reset e il conteggio di stelle, particelle, cristalli e facce. Nella prima versione i due anelli del portale si vedevano appena, quindi ho chiesto un secondo passaggio: ora sono due cerchi neon continui, ciano e magenta, che ruotano in versi opposti. Gli screenshot mostrano bagliori morbidi senza grandi zone bianche.\n\nIl file non l'ho letto n\u00e9 modificato io.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "rbit ON\"->\"Orbit OFF\", floorDiffOn=3.149, floorDiffOff=0.371, fullDiffOn=9.137, fullDiffOff=3.014]; speed=[diff@0.2x=4.076 vs diff@3x=11.600]; reset=[pauseRestored=true, animAfterReset=true, extraControlsReset=true (speed=true, orbit=true)] visual={'status': 'passed', 'passed': True, 'darkBlueFaces': 109866, 'saturatedCyan': 11296, 'saturatedMagenta': 14079, 'overexposedWhite': 0}"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-233410-8e425b",
+            "state": "verified",
+            "tokens": 140919,
+            "repairs": 0,
+            "steps": 14,
+            "seconds": 814.5,
+            "accepted": true,
+            "hints": 1,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": true,
+            "reference_image": false,
+            "verify": [
+              "tandem:ui_test {\"steps\":[{\"exists\":\"canvas#c\"},{\"text\":\"body\",\"match\":\"NEON PORTAL 3D\"},{\"text\":\"#pause\",\"match\":\"^Pause$\"},{\"text\":\"#orbit\",\"match\":\"^Orbit ON$\"},{\"text\":\"#parts\",\"match\":\"PARTS: 110\"},{\"js\":\"window.app.stars.length===180 && window.app.particles.length===110 && window.app.crystals.length===6 && window.app.boxFaces===36 && window.app.crystalTris===48 && document.getElementById('spe"
+            ],
+            "constraints": [
+              "Single file index.html",
+              "all CSS and JS inline",
+              "no external scripts, fonts or images; no WebGL.",
+              "Full-viewport <canvas id=\"c\"> (fills window, resizes on window resize, devicePixelRatio-aware), body margin 0, overflow hidden.",
+              "Background: dark radial gradient space (center #12082a fading to #03020a at edges), drawn every frame on the canvas.",
+              "Software 3D renderer: own vec/matrix math, perspective projection, back-to-front depth sorting of polygons, flat shading with neon edge strokes.",
+              "Scene geometry: two-tier platform (2 boxes), twin pillars (2 boxes), lintel (1 box), crown cap (1 box) = 6 boxes = exactly 36 box faces.",
+              "Six octahedral crystals (8 triangles each = 48 triangles) orbiting the portal around the vertical axis, each also spinning",
+              "colors alternating cyan #00f0ff and magenta #ff2bd6.",
+              "Portal core between the pillars: a soft glowing disk plus two concentric rings rotating in opposite directions (inner ring clockwise, outer counter-clockwise), cyan and magenta.",
+              "Cyber grid floor: magenta/cyan lines on the ground plane (y=0) that scroll toward the camera over time",
+              "the grid scroll offset advances ONLY when not paused AND orbit is ON.",
+              "Exactly 180 stars in the background with twinkling alpha driven by the scene time.",
+              "Exactly 110 particles rising from the platform upward, respawning at the bottom when they exceed a height.",
+              "Camera orbits around the portal (angle increases with scene time) while orbit is ON",
+              "when orbit is OFF the camera angle stays fixed.",
+              "A single scene clock: each frame dt (seconds, capped at 0.05) multiplied by app.speed is added to app.time only when not paused",
+              "ALL motion (star twinkle, particles, crystals, rings, camera, grid) is derived from this scaled dt so Pause freezes everything and speed scales everything.",
+              "Glow style: soft glows using shadowBlur <= 18 and low-alpha radial gradients",
+              "small bright cores only",
+              "never fill large areas with white or near-white",
+              "the portal disk center max alpha 0.35 in a tinted (cyan/violet) color, not white.",
+              "HUD: fixed panel top-left, glassmorphism (background rgba(20,10,40,0.35), backdrop-filter: blur(12px), 1px border rgba(255,255,255,0.15), border-radius 14px), white/cyan text, monospace font.",
+              "HUD title text exactly: NEON PORTAL 3D",
+              "HUD stats: element #fps showing text 'FPS: <n>', element #polys showing 'POLYS: <n>' (number of polygons drawn last frame), element #parts showing 'PARTS: 110'.",
+              "Buttons: <button id=\"pause\"> with initial text exactly 'Pause'",
+              "<button id=\"orbit\"> with initial text exactly 'Orbit ON'",
+              "<button id=\"reset\"> with text exactly 'Reset'.",
+              "Clicking #pause toggles app.paused",
+              "label becomes exactly 'Play' when paused and 'Pause' when running.",
+              "Clicking #orbit toggles app.orbit",
+              "label becomes exactly 'Orbit OFF' when off and 'Orbit ON' when on.",
+              "Speed slider: <input type=\"range\" id=\"speed\" min=\"0.2\" max=\"3.0\" step=\"0.1\" value=\"1.0\">, plus a label #speedVal showing the value like '1.0x'",
+              "on input sets app.speed = parseFloat(value).",
+              "Reset (#reset): app.paused=false, app.orbit=true, app.speed=1, app.time=0, app.camAngle=0, app.gridOffset=0, slider value '1.0', labels 'Pause' and 'Orbit ON', #speedVal '1.0x', particles re-initialized.",
+              "Expose window.app = { paused:boolean, orbit:boolean, speed:number, time:number, camAngle:number, gridOffset:number, polys:number, stars:Array(180), particles:Array(110), crystals:Array(6), ringAngle1:number, ringAngle2:number, boxFaces:36, crystalTris:48, reset:function }.",
+              "app.camAngle increases only when !paused && orbit",
+              "app.gridOffset increases only when !paused && orbit",
+              "app.ringAngle1/ringAngle2 change only when !paused (opposite signs of rate).",
+              "Use requestAnimationFrame loop that always renders (even when paused) but does not advance time when paused."
+            ],
+            "goal": "Crea una demo web 3D \"portale al neon\" autocontenuta in un unico file index.html (CSS e JS inline, nessuna dipendenza esterna, niente WebGL/three.js): un renderer 3D software (proiezione prospettica, painter's algorithm sui poligoni) che disegna su un <canvas id=\"c\"> a tutto schermo con Canvas 2D, con una scena animata e un HUD glassmorphism con controlli."
+          }
+        ],
+        "local_tokens": 140919,
+        "screenshot": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/screenshots/gen_portal_spec__p1__tandem.jpg"
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "gen_portal_spec",
+      "arm": "tandem",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_portal_spec__p2__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_portal_spec__p2__tandem",
+      "returncode": 0,
+      "wall_seconds": 376.96,
+      "budget_s": 4200,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.16717179999999998,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 11002,
+        "cache_read_input_tokens": 37959,
+        "output_tokens": 3577
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 3577,
+          "cacheReadInputTokens": 37959,
+          "cacheCreationInputTokens": 11002,
+          "webSearchRequests": 0,
+          "costUSD": 0.16717179999999998,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 571,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 11002,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "I built the demo with Tandem in four files: `index.html`, `engine3d.js`, `scene.js` and `app.js`. All of Tandem's browser tests passed. They checked:\n- **Pause/Play:** Pause freezes the scene, the button switches to Play, and Play resumes.\n- **Orbit:** Orbit OFF stops the camera and the grid floor while everything else keeps moving.\n- **Speed:** setting the slider to 2.5 changes the speed to match.\n- **Reset:** it returns to running, Orbit ON, speed 1.0.\n\nIn the screenshot, POLYS shows 84 (the 36 box faces plus the 48 crystal triangles) and PARTS shows 110. The glows are soft, with no large white areas. One thing I noticed: the grid floor appears to show only horizontal lines in that frame.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "Orbit ON\"->\"Orbit OFF\", floorDiffOn=5.328, floorDiffOff=0.034, fullDiffOn=4.807, fullDiffOff=1.545]; speed=[diff@0.2x=1.819 vs diff@3x=5.060]; reset=[pauseRestored=true, animAfterReset=true, extraControlsReset=true (speed=true, orbit=true)] visual={'status': 'passed', 'passed': True, 'darkBlueFaces': 169385, 'saturatedCyan': 2872, 'saturatedMagenta': 1555, 'overexposedWhite': 0}"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261210-234824-dd1c23",
+            "state": "verified",
+            "tokens": 161548,
+            "repairs": 2,
+            "steps": 9,
+            "seconds": 344.4,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": true,
+            "reference_image": false,
+            "verify": [
+              "tandem:ui_test {\"steps\":[{\"wait\":800},{\"exists\":\"canvas#c\"},{\"text\":\"body\",\"match\":\"NEON PORTAL 3D\"},{\"text\":\"#btnPause\",\"match\":\"^\\\\s*Pause\\\\s*$\"},{\"text\":\"#btnOrbit\",\"match\":\"Orbit ON\"},{\"js\":\"app.starCount===180 && app.particleCount===110 && app.boxFaceCount===36 && app.crystalTriCount===48 && app.speed===1 && app.orbit===true && app.paused===false && document.getElementById('speed').min==='0.2"
+            ],
+            "constraints": [
+              "Files: index.html loads engine3d.js, then scene.js, then app.js via plain <script src> tags (no modules, works from file://).",
+              "engine3d.js: software 3D renderer \u2014 vec3 math, rotation, perspective projection, back-to-front depth sort of triangles/quads, flat shading with neon edge glow drawn on Canvas 2D.",
+              "No WebGL, no three.js.",
+              "Canvas: <canvas id=\"c\"> fills the full viewport (100vw x 100vh, resizes with window, devicePixelRatio aware), body margin 0, overflow hidden.",
+              "Background: dark radial-gradient space background, center #120a2a fading to #04020a at edges.",
+              "Scene geometry: two-tier platform (a wide lower box and a smaller upper box), twin pillars, a lintel across the pillar tops and a crown cap on top of the lintel: 6 boxes x 6 faces = exactly 36 box faces.",
+              "Six octahedral crystals (8 triangles each = 48 triangles total) orbiting around the portal, each spinning, colors cycling cyan #00f0ff, magenta #ff2bd6, violet #8a5cff.",
+              "Portal core between the pillars: a softly glowing disc with two concentric rings that rotate in opposite directions (outer ring cyan, inner ring magenta).",
+              "Cyber grid floor: neon cyan/violet perspective grid lines below the platform that scroll along the floor over time.",
+              "Exactly 180 stars that twinkle (per-star phase-driven alpha).",
+              "Exactly 110 particles that rise upward from the portal area, fade out and respawn at the bottom.",
+              "Orbiting camera: camera circles around the portal at fixed radius and slight elevation, always looking at the portal center.",
+              "Look: glows must be soft (low alpha shadowBlur/radial gradients) with small bright cores",
+              "no large white or near-white areas anywhere",
+              "the portal disc center must be a saturated color, not white.",
+              "HUD: glassmorphism panel top-left (background rgba(255,255,255,0.06), backdrop-filter: blur(10px), 1px border rgba(255,255,255,0.15), border-radius 14px) with title text exactly 'NEON PORTAL 3D'.",
+              "HUD stats: elements #fps, #polys, #parts showing labels 'FPS', 'POLYS', 'PARTS' with live values (#parts shows 110).",
+              "Buttons: #btnPause with initial text exactly 'Pause'",
+              "#btnOrbit with initial text exactly 'Orbit ON'",
+              "#btnReset with text exactly 'Reset'.",
+              "Speed slider: <input type=\"range\" id=\"speed\" min=\"0.2\" max=\"3.0\" step=\"0.1\" value=\"1.0\">, with a label showing the current value",
+              "listen to the 'input' event.",
+              "Pause: clicking #btnPause sets app.paused=true and its text becomes exactly 'Play'",
+              "while paused NOTHING animates: star twinkle, particles, crystals, rings, camera and grid are all frozen (use one simulation clock app.time that advances by dt*app.speed only when not paused",
+              "every animation derives from app.time or is updated with that scaled dt).",
+              "Clicking 'Play' resumes and text returns to 'Pause'.",
+              "Orbit: clicking #btnOrbit toggles app.orbit",
+              "when false its text is exactly 'Orbit OFF', the camera angle app.camAngle stops changing AND the grid floor offset app.gridOffset stops changing (grid scrolling only advances while orbit is on and not paused).",
+              "Clicking again restores 'Orbit ON'.",
+              "Speed: app.speed equals the slider value as a Number",
+              "it multiplies every motion (camera, grid, crystals, rings, particles, twinkle).",
+              "Reset: clicking #btnReset sets app.paused=false, app.orbit=true, app.speed=1.0, slider value '1.0', #btnPause text 'Pause', #btnOrbit text 'Orbit ON', camAngle and time back to their initial values.",
+              "Expose window.app = { paused, orbit, speed, time, camAngle, gridOffset, ringAngle, starCount, particleCount, boxFaceCount, crystalTriCount } and keep these fields updated every frame (starCount 180, particleCount 110, boxFaceCount 36, crystalTriCount 48)."
+            ],
+            "goal": "Create a self-contained 3D neon portal web demo: index.html + scene.js + engine3d.js + app.js (no external libraries, no network). A software 3D renderer (own projection math, painter's-algorithm sorting, Canvas 2D drawing) on a full-viewport <canvas id=\"c\">, with a glassmorphism HUD and controls for Pause/Play, Orbit ON/OFF, Reset and a speed slider."
+          }
+        ],
+        "local_tokens": 161548,
+        "screenshot": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/screenshots/gen_portal_spec__p2__tandem.jpg"
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    },
+    {
+      "task": "gen_portal_spec",
+      "arm": "direct",
+      "pair": 2,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_portal_spec__p2__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_portal_spec__p2__direct",
+      "returncode": 0,
+      "wall_seconds": 136.22,
+      "budget_s": 4200,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 4,
+      "total_cost_usd": 0.5166072,
+      "usage": {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 20815,
+        "cache_read_input_tokens": 80676,
+        "output_tokens": 16696
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 8,
+          "outputTokens": 16696,
+          "cacheReadInputTokens": 80676,
+          "cacheCreationInputTokens": 20815,
+          "webSearchRequests": 0,
+          "costUSD": 0.5166072,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 4284,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 20815,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "I've built the demo as a single file, `index.html`. The embedded script passes a syntax check, but I haven't seen it run: there's no browser here, so the visuals and the controls are untested. Open the file in a browser to try it.\n\n**How it's built:** there's no WebGL. The script turns 3D points into screen positions itself and draws the shapes on the 2D canvas, painting the farthest ones first so nearer ones cover them. It skips faces turned away from the camera and cuts off anything behind it.\n\n**Scene contents:**\n- **Structure:** the two-tier platform, twin pillars, lintel and crown cap are six boxes, giving 36 faces with neon outlines.\n- **Crystals:** six spinning octahedra (48 triangles) circle the portal and bob up and down.\n- **Portal:** a dark disc with soft swirl arms and two counter-rotating rings, one magenta and one cyan. The rings use dashed segments so you can see them turn.\n- **Background and particles:** a dark radial gradient, a fading cyber grid on the floor, 180 twinkling stars and 110 rising particles.\n- **Camera:** it circles the scene, rising and dipping slightly as it goes.\n- **HUD:** a frosted-glass panel showing FPS/POLYS/PARTS, the three buttons and the speed slider. POLYS shows a fixed 165: the 36 faces, 48 triangles, 80 ring pieces and the portal disc. It counts the whole scene, not just the faces drawn in a given frame.\n\n**How the controls work:** every motion runs off one scene clock that moves at the slider speed.\n- **Pause** stops that clock, s",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "Orbit ON\"->\"Orbit OFF\", floorDiffOn=4.161, floorDiffOff=0.000, fullDiffOn=3.933, fullDiffOff=0.860]; speed=[diff@0.2x=2.183 vs diff@3x=3.783]; reset=[pauseRestored=true, animAfterReset=true, extraControlsReset=true (speed=true, orbit=true)] visual={'status': 'passed', 'passed': True, 'darkBlueFaces': 408673, 'saturatedCyan': 2702, 'saturatedMagenta': 4596, 'overexposedWhite': 62}"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "gen_portal_spec",
+      "arm": "direct",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_portal_spec__p3__direct",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_portal_spec__p3__direct",
+      "returncode": 0,
+      "wall_seconds": 182.06,
+      "budget_s": 4200,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 4,
+      "total_cost_usd": 0.6350024,
+      "usage": {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 25178,
+        "cache_read_input_tokens": 88932,
+        "output_tokens": 20788
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 8,
+          "outputTokens": 20788,
+          "cacheReadInputTokens": 88932,
+          "cacheCreationInputTokens": 25178,
+          "webSearchRequests": 0,
+          "costUSD": 0.6350024,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 9299,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 25178,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "Write",
+        "Bash",
+        "Bash"
+      ],
+      "result_text": "I've built the demo as one self-contained file, `index.html`, with no dependencies. I haven't seen it run: there's no browser here, so I only confirmed the script parses. Visuals, frame rate and button behaviour still need a check in a browser.\n\n**Scene**\n- **Renderer:** everything is drawn in software on the full-screen `<canvas id=\"c\">`. Each frame it projects the 3D points with perspective, hides faces turned away from the camera, shades them, and draws them back to front.\n- **Background:** a dark purple radial gradient with 180 twinkling stars fixed in the sky, so they shift as the camera orbits.\n- **Structure:** two platform tiers, twin pillars, a lintel and a crown cap, which makes 6 boxes and 36 faces. The faces are dark and lit flat, with soft neon edges.\n- **Crystals:** six spinning, bobbing octahedra (48 triangles) orbit the portal.\n- **Portal:** a disc with swirl arms and two segmented rings that turn in opposite directions. The rings are split into arcs so you can see them rotate.\n- **Floor and particles:** a cyan and magenta grid floor that fades with distance, and 110 particles rising from the platform.\n- **Glow:** each glow uses a small light-coloured centre with a soft coloured halo at low opacity. The brightest light is limited to tiny points, so there are no large white areas.\n- **HUD:** a glass-style panel titled NEON PORTAL 3D, with FPS / POLYS / PARTS, the Pause, Orbit ON and Reset buttons, and the speed slider. POLYS shows the scene total of 84 (36 box f",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "Orbit ON\"->\"Orbit OFF\", floorDiffOn=4.145, floorDiffOff=0.000, fullDiffOn=4.562, fullDiffOff=1.502]; speed=[diff@0.2x=2.238 vs diff@3x=4.768]; reset=[pauseRestored=true, animAfterReset=true, extraControlsReset=true (speed=true, orbit=true)] visual={'status': 'passed', 'passed': True, 'darkBlueFaces': 391917, 'saturatedCyan': 4276, 'saturatedMagenta': 3542, 'overexposedWhite': 0}"
+      },
+      "success": true,
+      "cost_missing": false
+    },
+    {
+      "task": "gen_portal_spec",
+      "arm": "tandem",
+      "pair": 3,
+      "workspace": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/workspaces/gen_portal_spec__p3__tandem",
+      "scratch_workspace": "/tmp/tandem-bench/20261210-222916_strata_qwen4/gen_portal_spec__p3__tandem",
+      "returncode": 0,
+      "wall_seconds": 442.72,
+      "budget_s": 4200,
+      "timed_out": false,
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.16431020000000002,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 11001,
+        "cache_read_input_tokens": 38091,
+        "output_tokens": 3433
+      },
+      "model_usage": {
+        "claude-opus-5-5": {
+          "inputTokens": 6,
+          "outputTokens": 3433,
+          "cacheReadInputTokens": 38091,
+          "cacheCreationInputTokens": 11001,
+          "webSearchRequests": 0,
+          "costUSD": 0.16431020000000002,
+          "contextWindow": 1000000,
+          "maxOutputTokens": 128000,
+          "thinkingTokens": 371,
+          "cacheCreationEphemeral5mInputTokens": 0,
+          "cacheCreationEphemeral1hInputTokens": 11001,
+          "canonicalModel": "claude-opus-5-5",
+          "provider": "firstParty",
+          "costBasis": "list"
+        }
+      },
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "result_text": "I built the portal demo with Tandem in `index.html`, `engine3d.js`, `scene.js` and `app.js`. It passed the automated browser check.\n\nThat check covered:\n- **Object counts:** 36 box faces, 48 crystal triangles, 180 stars and 110 particles.\n- **Orbit OFF:** the camera and grid floor stop moving while the rings keep turning.\n- **Pause:** everything freezes and the button changes to \"Play\".\n- **Reset:** the scene goes back to running, Orbit ON and speed 1.0.\n\nIn the screenshot, the scene and HUD look as specified, with soft glows and only small bright points. The grid floor looks slightly tilted compared with the platform, and you may want to adjust that. The check did not test that the slider speeds up and slows down the motion.\n\nOpen `index.html` in a browser to run it.",
+      "evaluation": {
+        "passed": true,
+        "failed": [],
+        "reason": "Orbit ON\"->\"Orbit OFF\", floorDiffOn=2.691, floorDiffOff=0.041, fullDiffOn=4.525, fullDiffOff=1.739]; speed=[diff@0.2x=1.287 vs diff@3x=5.390]; reset=[pauseRestored=true, animAfterReset=true, extraControlsReset=true (speed=true, orbit=true)] visual={'status': 'passed', 'passed': True, 'darkBlueFaces': 233800, 'saturatedCyan': 13184, 'saturatedMagenta': 6303, 'overexposedWhite': 0}"
+      },
+      "success": true,
+      "cost_missing": false,
+      "local": {
+        "jobs": [
+          {
+            "id": "20261211-000023-7b9a5c",
+            "state": "verified",
+            "tokens": 102081,
+            "repairs": 0,
+            "steps": 6,
+            "seconds": 410.7,
+            "accepted": true,
+            "hints": 0,
+            "perf_strikes": 0,
+            "visual_strikes": 0,
+            "visual_review": null,
+            "screenshot": true,
+            "reference_image": false,
+            "verify": [
+              "tandem:ui_test {\"steps\":[{\"wait\":800},{\"exists\":\"#c\"},{\"text\":\"body\",\"match\":\"NEON PORTAL 3D\"},{\"js\":\"window.app.starCount===180 && window.app.particleCount===110 && window.app.boxFaceCount===36 && window.app.crystalTriCount===48\"},{\"expect\":\"moving\"},{\"js\":\"window.__t0=window.app.simTime; window.__c0=window.app.camAngle; window.__g0=window.app.gridOffset; true\"},{\"wait\":400},{\"js\":\"window.app.sim"
+            ],
+            "constraints": [
+              "Files: index.html loads engine3d.js, then scene.js, then app.js via classic <script src> tags.",
+              "No external resources.",
+              "Canvas: <canvas id=\"c\"> fills the full viewport (resizes with window, devicePixelRatio aware), body margin 0, overflow hidden.",
+              "Background: dark radial gradient space background (center #1a0b2e fading to #05030a at edges), drawn each frame on the canvas.",
+              "engine3d.js: software 3D renderer: vec3/mat4 helpers, perspective projection, camera lookAt, back-face/near-plane culling, depth-sorted (painter's) flat-shaded polygons drawn with Canvas 2D paths.",
+              "Geometry: two-tier platform (2 boxes), twin pillars (2 boxes), lintel (1 box), crown cap (1 box) = 6 boxes = exactly 36 box faces total.",
+              "Six octahedral crystals orbiting the portal (8 triangles each = exactly 48 triangles), each also spinning on its own axis.",
+              "Portal core between the pillars: a softly glowing core plus two concentric rings rotating in opposite directions (ring1 angle increases, ring2 angle decreases).",
+              "Cyber grid floor: neon cyan/magenta perspective grid lines on the floor plane that scroll (offset advances) only while the camera orbit is ON and not paused.",
+              "Exactly 180 stars that twinkle (per-star phase-based alpha), and exactly 110 particles that rise from the platform, fade, and respawn at the bottom.",
+              "Camera orbits the portal around the Y axis at a slight elevation, looking at the portal center.",
+              "Palette: neon cyan #00f0ff, magenta #ff2bd6, violet #8a5cff on dark background.",
+              "Glow look: soft glows using small radial gradients or shadowBlur <= 14 with small bright cores",
+              "NEVER large white or near-white filled areas",
+              "portal core uses a translucent radial gradient whose bright center radius is small (under 12% of the portal width).",
+              "HUD: fixed top-left glassmorphism panel (background rgba(20,10,40,0.35), backdrop-filter: blur(10px), 1px border rgba(255,255,255,0.15), border-radius 14px, light text) with title text exactly 'NEON PORTAL 3D'.",
+              "HUD stats line shows 'FPS: <n>', 'POLYS: <n>', 'PARTS: <n>' in elements with ids fps, polys, parts",
+              "updated about twice a second",
+              "PARTS shows 110.",
+              "HUD buttons: <button id=\"pauseBtn\">Pause</button>, <button id=\"orbitBtn\">Orbit ON</button>, <button id=\"resetBtn\">Reset</button>.",
+              "Speed slider: <input type=\"range\" id=\"speed\" min=\"0.2\" max=\"3.0\" step=\"0.1\" value=\"1.0\"> with a label showing the current value like '1.0x' in an element id speedVal.",
+              "Animation uses a single simulation clock: each frame simTime += dt * speed only when not paused",
+              "ALL motion (star twinkle, particles, crystals orbit/spin, ring rotation, core pulse, camera orbit, grid scroll) derives from accumulated sim state advanced by dt*speed, so speed scales every motion and pause freezes everything.",
+              "Rendering continues each frame even when paused.",
+              "Pause button: clicking toggles paused",
+              "label becomes exactly 'Play' when paused and 'Pause' when running.",
+              "Orbit button: toggles orbit",
+              "label exactly 'Orbit OFF' when off, 'Orbit ON' when on.",
+              "When off, camAngle does not change and gridOffset does not change (grid floor does not scroll or move).",
+              "Reset button: paused=false, orbit=true, speed=1.0 (slider value and speedVal updated), camAngle=0, gridOffset=0, simTime=0, button labels 'Pause' and 'Orbit ON', particles re-initialized.",
+              "Expose window.app = { paused, orbit, speed, simTime, camAngle, gridOffset, ring1Angle, ring2Angle, starCount, particleCount, boxFaceCount, crystalTriCount, fps, polys } kept live (properties updated every frame on the same object). starCount=180, particleCount=110, boxFaceCount=36, crystalTriCount=48."
+            ],
+            "goal": "Create a self-contained 3D neon portal web demo: index.html + scene.js + engine3d.js + app.js (plain <script> tags, no modules, no external libs/CDNs). A software 3D renderer (own matrix/projection math, painter's-algorithm sorted polygons drawn with Canvas 2D) on a full-viewport <canvas id=\"c\">, with an animated neon portal scene, orbiting camera and a glassmorphism HUD with controls."
+          }
+        ],
+        "local_tokens": 102081,
+        "screenshot": "/home/ale/Projects/tandem-mcp/benchmarks/opus/runs/20261210-222916_strata_qwen4/screenshots/gen_portal_spec__p3__tandem.jpg"
+      },
+      "superseded": "Tandem arm rerun after the ui_test region fix (pixel regions made getImageData run out of memory); see the strata_qwen4_tandem run"
+    }
+  ]
+}

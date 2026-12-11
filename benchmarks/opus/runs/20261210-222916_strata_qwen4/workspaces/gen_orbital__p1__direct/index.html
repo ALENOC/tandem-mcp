@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbital Particle Simulation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #060913;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #e6ecff;
+  }
+  canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; cursor: crosshair; }
+  #hud {
+    position: fixed; top: 16px; left: 16px; z-index: 10;
+    width: 260px; padding: 16px 18px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 16px;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+    user-select: none;
+  }
+  #hud h1 { font-size: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 12px; color: #ffd98a; }
+  .row { display: flex; gap: 8px; margin-bottom: 12px; }
+  button {
+    flex: 1; padding: 8px 6px; font: inherit; font-size: 12px; font-weight: 600;
+    color: #e6ecff; cursor: pointer;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.3); }
+  button:active { transform: scale(0.96); }
+  button.off { color: #8d96b3; background: rgba(0, 0, 0, 0.2); }
+  label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; color: #b9c3e3; }
+  #speedVal { color: #ffd98a; font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type="range"] { width: 100%; accent-color: #ffb347; margin-bottom: 12px; cursor: pointer; }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 12px; color: #b9c3e3;
+           border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; }
+  .stats span:nth-child(even) { text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
+  .hint { margin-top: 10px; font-size: 11px; color: #7d87a6; }
+</style>
+</head>
+<body>
+<canvas id="sim"></canvas>
+<div id="hud" role="region" aria-label="Simulation controls">
+  <h1>Orbital Sim</h1>
+  <div class="row">
+    <button id="playBtn" type="button">Pause</button>
+    <button id="trailBtn" type="button">Trails: ON</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+  <label for="speed">Speed <span id="speedVal">1.0×</span></label>
+  <input id="speed" type="range" min="0.2" max="3.0" step="0.1" value="1.0">
+  <div class="stats">
+    <span>FPS</span><span id="fps">0</span>
+    <span>Sim time</span><span id="simTime">0.0 s</span>
+    <span>Burst particles</span><span id="pCount">0</span>
+  </div>
+  <div class="hint">Click anywhere to spawn a particle burst.</div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('sim');
+  var ctx = canvas.getContext('2d');
+  var playBtn = document.getElementById('playBtn');
+  var trailBtn = document.getElementById('trailBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var speedInput = document.getElementById('speed');
+  var speedVal = document.getElementById('speedVal');
+  var fpsEl = document.getElementById('fps');
+  var simTimeEl = document.getElementById('simTime');
+  var pCountEl = document.getElementById('pCount');
+
+  var W = 0, H = 0, dpr = 1, cx = 0, cy = 0, scale = 1;
+  var running = true;
+  var trailsOn = true;
+  var speed = 1.0;
+  var simTime = 0;
+  var stars = [];
+  var particles = [];
+  var MAX_PARTICLES = 4000;
+  var TRAIL_LEN = 70;
+
+  // Planet definitions: orbit radius (relative to base unit), angular speed (rad/s), size, color
+  var planetDefs = [
+    { r: 0.16, w: 1.60, size: 4,  color: '#c9b49a', moons: [] },
+    { r: 0.25, w: 1.10, size: 6,  color: '#e8a85c', moons: [] },
+    { r: 0.36, w: 0.78, size: 7,  color: '#4fa3ff', moons: [ { r: 16, w: 4.2, size: 2,   color: '#d8dde8' } ] },
+    { r: 0.48, w: 0.55, size: 5.5,color: '#ff6b4a', moons: [ { r: 11, w: 5.5, size: 1.4, color: '#b8a89a' },
+                                                             { r: 17, w: 3.4, size: 1.6, color: '#9e958c' } ] },
+    { r: 0.64, w: 0.32, size: 12, color: '#f2c38b', moons: [ { r: 22, w: 3.0, size: 2.2, color: '#f6e7c1' },
+                                                             { r: 30, w: 2.1, size: 1.8, color: '#c9d6ff' } ] },
+    { r: 0.80, w: 0.21, size: 9,  color: '#7fe0d6', moons: [ { r: 18, w: 2.6, size: 1.8, color: '#e0f7ff' } ] }
+  ];
+  var planets = [];
+
+  function initPlanets() {
+    planets = planetDefs.map(function (d, i) {
+      return {
+        def: d,
+        angle: (i * 2.399) % (Math.PI * 2), // golden-angle spread
+        x: 0, y: 0,
+        trail: [],
+        moons: d.moons.map(function (m, j) {
+          return { def: m, angle: j * 2.1, x: 0, y: 0, trail: [] };
+        })
+      };
+    });
+    updatePositions(0);
+  }
+
+  function initStars() {
+    stars = [];
+    var count = Math.max(180, Math.floor((W * H) / 5000));
+    for (var i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.2 + 0.2,
+        base: Math.random() * 0.6 + 0.25,
+        phase: Math.random() * Math.PI * 2,
+        tw: Math.random() * 2.5 + 0.6,
+        hue: Math.random() < 0.15 ? (Math.random() < 0.5 ? 210 : 40) : 0
+      });
+    }
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx = W / 2;
+    cy = H / 2;
+    scale = Math.min(W, H) * 0.6;
+    initStars();
+    // Clear trails since positions are rescaled
+    planets.forEach(function (p) {
+      p.trail.length = 0;
+      p.moons.forEach(function (m) { m.trail.length = 0; });
+    });
+    updatePositions(0);
+  }
+
+  function pushTrail(trail, x, y) {
+    trail.push(x, y);
+    if (trail.length > TRAIL_LEN * 2) trail.splice(0, 2);
+  }
+
+  function updatePositions(dt) {
+    for (var i = 0; i < planets.length; i++) {
+      var p = planets[i];
+      p.angle += p.def.w * dt;
+      var rad = p.def.r * scale;
+      p.x = cx + Math.cos(p.angle) * rad;
+      p.y = cy + Math.sin(p.angle) * rad * 0.92; // slight ellipse for depth
+      if (dt > 0) pushTrail(p.trail, p.x, p.y);
+      for (var j = 0; j < p.moons.length; j++) {
+        var m = p.moons[j];
+        m.angle += m.def.w * dt;
+        var mr = m.def.r * Math.max(0.7, scale / 450);
+        m.x = p.x + Math.cos(m.angle) * mr;
+        m.y = p.y + Math.sin(m.angle) * mr;
+        if (dt > 0) pushTrail(m.trail, m.x, m.y);
+      }
+    }
+  }
+
+  function spawnBurst(x, y) {
+    var n = 90 + Math.floor(Math.random() * 50);
+    var baseHue = Math.random() * 360;
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * Math.PI * 2 + Math.random() * 0.2;
+      var s = 60 + Math.random() * 260;
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(a) * s,
+        vy: Math.sin(a) * s,
+        life: 1,
+        decay: 0.35 + Math.random() * 0.45,
+        size: 1 + Math.random() * 2.2,
+        hue: (baseHue + Math.random() * 60 - 30 + 360) % 360
+      });
+    }
+    if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
+  }
+
+  function updateParticles(dt) {
+    var damp = Math.pow(0.12, dt); // velocity damping per second
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.vx *= damp;
+      p.vy *= damp;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= p.decay * dt;
+      if (p.life <= 0) {
+        particles[i] = particles[particles.length - 1];
+        particles.pop();
+      }
+    }
+  }
+
+  function drawStarfield(t) {
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var a = s.base * (0.55 + 0.45 * Math.sin(t * s.tw + s.phase));
+      if (a < 0.02) continue;
+      ctx.fillStyle = s.hue
+        ? 'hsla(' + s.hue + ',80%,80%,' + a.toFixed(3) + ')'
+        : 'rgba(255,255,255,' + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawOrbits() {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(140,160,220,0.08)';
+    for (var i = 0; i < planets.length; i++) {
+      var rad = planets[i].def.r * scale;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rad, rad * 0.92, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  function hexToRgb(hex) {
+    var v = parseInt(hex.slice(1), 16);
+    return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  }
+
+  function drawTrail(trail, color, width) {
+    var n = trail.length / 2;
+    if (n < 2) return;
+    var rgb = color.rgb || (color.rgb = hexToRgb(color.hex));
+    ctx.lineCap = 'round';
+    for (var i = 1; i < n; i++) {
+      var f = i / n;
+      ctx.strokeStyle = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (f * f * 0.55).toFixed(3) + ')';
+      ctx.lineWidth = width * (0.3 + 0.7 * f);
+      ctx.beginPath();
+      ctx.moveTo(trail[(i - 1) * 2], trail[(i - 1) * 2 + 1]);
+      ctx.lineTo(trail[i * 2], trail[i * 2 + 1]);
+      ctx.stroke();
+    }
+  }
+
+  function drawSun(t) {
+    var base = Math.max(18, scale * 0.06);
+    var pulse = 1 + 0.06 * Math.sin(t * 1.7) + 0.03 * Math.sin(t * 4.3);
+
+    // Corona
+    var coronaR = base * 4.2 * pulse;
+    var g = ctx.createRadialGradient(cx, cy, base * 0.5, cx, cy, coronaR);
+    g.addColorStop(0, 'rgba(255,210,120,0.55)');
+    g.addColorStop(0.3, 'rgba(255,150,60,0.18)');
+    g.addColorStop(0.65, 'rgba(255,100,40,0.05)');
+    g.addColorStop(1, 'rgba(255,80,20,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, coronaR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Core
+    var core = ctx.createRadialGradient(cx - base * 0.25, cy - base * 0.25, base * 0.1, cx, cy, base);
+    core.addColorStop(0, '#fffdf0');
+    core.addColorStop(0.45, '#ffe08a');
+    core.addColorStop(0.85, '#ffab3d');
+    core.addColorStop(1, 'rgba(255,140,40,0.9)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(cx, cy, base, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawBody(x, y, size, hex, glow) {
+    var rgb = hexToRgb(hex);
+    if (glow) {
+      var gr = ctx.createRadialGradient(x, y, 0, x, y, size * 3);
+      gr.addColorStop(0, 'rgba(' + rgb.join(',') + ',0.35)');
+      gr.addColorStop(1, 'rgba(' + rgb.join(',') + ',0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      ctx.arc(x, y, size * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Shaded sphere lit from the sun
+    var dx = cx - x, dy = cy - y;
+    var d = Math.sqrt(dx * dx + dy * dy) || 1;
+    var lx = x + (dx / d) * size * 0.45, ly = y + (dy / d) * size * 0.45;
+    var body = ctx.createRadialGradient(lx, ly, size * 0.1, x, y, size);
+    body.addColorStop(0, 'rgba(255,255,255,0.95)');
+    body.addColorStop(0.25, hex);
+    body.addColorStop(1, 'rgba(' + Math.floor(rgb[0] * 0.25) + ',' + Math.floor(rgb[1] * 0.25) + ',' + Math.floor(rgb[2] * 0.25) + ',1)');
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawPlanets() {
+    var sizeScale = Math.max(0.7, Math.min(1.4, scale / 450));
+    var i, j, p, m;
+    if (trailsOn) {
+      for (i = 0; i < planets.length; i++) {
+        p = planets[i];
+        drawTrail(p.trail, p.def.trailColor || (p.def.trailColor = { hex: p.def.color }), p.def.size * sizeScale * 0.6);
+        for (j = 0; j < p.moons.length; j++) {
+          m = p.moons[j];
+          drawTrail(m.trail, m.def.trailColor || (m.def.trailColor = { hex: m.def.color }), 1.2);
+        }
+      }
+    }
+    for (i = 0; i < planets.length; i++) {
+      p = planets[i];
+      var ps = p.def.size * sizeScale;
+      // Ring for the largest planet
+      if (p.def.size >= 12) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(240,215,170,0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, ps * 1.9, ps * 0.6, -0.35, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawBody(p.x, p.y, ps, p.def.color, true);
+      for (j = 0; j < p.moons.length; j++) {
+        m = p.moons[j];
+        drawBody(m.x, m.y, m.def.size * sizeScale, m.def.color, false);
+      }
+    }
+  }
+
+  function drawParticles() {
+    if (!particles.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      var a = Math.max(0, p.life);
+      var r = p.size * (0.6 + a);
+      ctx.fillStyle = 'hsla(' + p.hue.toFixed(0) + ',100%,65%,' + (a * 0.25).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'hsla(' + p.hue.toFixed(0) + ',100%,85%,' + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Timing
+  var lastTs = 0;
+  var fpsFrames = 0, fpsAccum = 0, fps = 0;
+  var realTime = 0; // drives twinkle and corona even when paused
+
+  function frame(ts) {
+    if (!lastTs) lastTs = ts;
+    var rawDt = Math.min((ts - lastTs) / 1000, 0.1); // clamp after tab switches
+    lastTs = ts;
+    realTime += rawDt;
+
+    fpsFrames++;
+    fpsAccum += rawDt;
+    if (fpsAccum >= 0.5) {
+      fps = fpsFrames / fpsAccum;
+      fpsFrames = 0;
+      fpsAccum = 0;
+      fpsEl.textContent = fps.toFixed(0);
+    }
+
+    if (running) {
+      var dt = rawDt * speed;
+      simTime += dt;
+      updatePositions(dt);
+      updateParticles(dt);
+    }
+
+    ctx.fillStyle = '#060913';
+    ctx.fillRect(0, 0, W, H);
+    drawStarfield(realTime);
+    drawOrbits();
+    drawSun(realTime);
+    drawPlanets();
+    drawParticles();
+
+    simTimeEl.textContent = simTime.toFixed(1) + ' s';
+    pCountEl.textContent = particles.length;
+
+    requestAnimationFrame(frame);
+  }
+
+  // Controls
+  playBtn.addEventListener('click', function () {
+    running = !running;
+    playBtn.textContent = running ? 'Pause' : 'Play';
+    playBtn.classList.toggle('off', !running);
+  });
+
+  trailBtn.addEventListener('click', function () {
+    trailsOn = !trailsOn;
+    trailBtn.textContent = 'Trails: ' + (trailsOn ? 'ON' : 'OFF');
+    trailBtn.classList.toggle('off', !trailsOn);
+    if (!trailsOn) {
+      planets.forEach(function (p) {
+        p.trail.length = 0;
+        p.moons.forEach(function (m) { m.trail.length = 0; });
+      });
+    }
+  });
+
+  resetBtn.addEventListener('click', function () {
+    simTime = 0;
+    particles.length = 0;
+    speed = 1.0;
+    speedInput.value = '1.0';
+    speedVal.textContent = '1.0×';
+    initPlanets();
+  });
+
+  speedInput.addEventListener('input', function () {
+    speed = parseFloat(speedInput.value) || 1;
+    speedVal.textContent = speed.toFixed(1) + '×';
+  });
+
+  canvas.addEventListener('pointerdown', function (e) {
+    var rect = canvas.getBoundingClientRect();
+    spawnBurst(e.clientX - rect.left, e.clientY - rect.top);
+  });
+
+  window.addEventListener('resize', resize);
+
+  initPlanets();
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

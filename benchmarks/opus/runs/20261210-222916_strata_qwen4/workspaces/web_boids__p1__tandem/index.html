@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boids</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #070b14;
+  }
+  #c {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: #070b14;
+  }
+  #hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    padding: 14px 16px;
+    color: #e6edf7;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 13px;
+    min-width: 230px;
+    user-select: none;
+  }
+  #hud .row {
+    margin-bottom: 8px;
+  }
+  #hud .btns {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  #hud button {
+    flex: 1;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.10);
+    color: #e6edf7;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  #hud button:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  #hud input[type="range"] {
+    width: 100%;
+    accent-color: #7fb2ff;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="row"><span id="fps">FPS: 0</span></div>
+  <div class="row"><span id="count">Boids: 0</span></div>
+  <div class="row"><span id="speedLabel">Velocità: 1.0x</span></div>
+  <div class="btns">
+    <button id="playBtn" type="button">Play</button>
+    <button id="stepBtn" type="button">Step</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+  <input id="speed" type="range" min="0.5" max="3.0" step="0.1" value="1">
+</div>
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+  var fpsEl = document.getElementById("fps");
+  var countEl = document.getElementById("count");
+  var speedLabelEl = document.getElementById("speedLabel");
+  var playBtn = document.getElementById("playBtn");
+  var stepBtn = document.getElementById("stepBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var speedSlider = document.getElementById("speed");
+
+  var W = 0, H = 0;
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  var NEIGHBOR_R = 60;
+  var SEP_R = 24;
+  var MAX_SPEED = 2.2;
+  var INITIAL_COUNT = 60;
+
+  function rand(a, b) {
+    return a + Math.random() * (b - a);
+  }
+
+  function makeBoid(x, y) {
+    var ang = rand(0, Math.PI * 2);
+    var sp = rand(1.0, 2.0);
+    return { x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp };
+  }
+
+  function makeFlock(n) {
+    var arr = [];
+    for (var i = 0; i < n; i++) {
+      arr.push(makeBoid(rand(0, W), rand(0, H)));
+    }
+    return arr;
+  }
+
+  function updateCount() {
+    countEl.textContent = "Boids: " + app.boids.length;
+  }
+
+  function updateSpeedLabel() {
+    speedLabelEl.textContent = "Velocità: " + app.speed.toFixed(1) + "x";
+  }
+
+  function stepPhysics() {
+    var boids = app.boids;
+    var n = boids.length;
+    var i, j, b, o;
+    for (i = 0; i < n; i++) {
+      b = boids[i];
+      var cx = 0, cy = 0, ax = 0, ay = 0, sx = 0, sy = 0;
+      var cnt = 0, sepCnt = 0;
+      for (j = 0; j < n; j++) {
+        if (i === j) continue;
+        o = boids[j];
+        var dx = o.x - b.x;
+        var dy = o.y - b.y;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < NEIGHBOR_R * NEIGHBOR_R) {
+          cx += o.x; cy += o.y;
+          ax += o.vx; ay += o.vy;
+          cnt++;
+          if (d2 < SEP_R * SEP_R && d2 > 0.0001) {
+            var d = Math.sqrt(d2);
+            sx -= dx / d * (1 - d / SEP_R);
+            sy -= dy / d * (1 - d / SEP_R);
+            sepCnt++;
+          }
+        }
+      }
+      var accX = 0, accY = 0;
+      if (cnt > 0) {
+        // coesione
+        accX += ((cx / cnt) - b.x) * 0.005;
+        accY += ((cy / cnt) - b.y) * 0.005;
+        // allineamento
+        accX += ((ax / cnt) - b.vx) * 0.05;
+        accY += ((ay / cnt) - b.vy) * 0.05;
+      }
+      if (sepCnt > 0) {
+        // separazione
+        accX += sx * 0.35;
+        accY += sy * 0.35;
+      }
+      b.vx += accX;
+      b.vy += accY;
+      var sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+      if (sp > MAX_SPEED) {
+        b.vx = b.vx / sp * MAX_SPEED;
+        b.vy = b.vy / sp * MAX_SPEED;
+      }
+      if (sp < 0.4 && sp > 0.0001) {
+        b.vx = b.vx / sp * 0.4;
+        b.vy = b.vy / sp * 0.4;
+      }
+    }
+    // movimento con wrap-around
+    for (i = 0; i < n; i++) {
+      b = boids[i];
+      b.x += b.vx * app.speed;
+      b.y += b.vy * app.speed;
+      if (b.x < 0) b.x += W;
+      else if (b.x >= W) b.x -= W;
+      if (b.y < 0) b.y += H;
+      else if (b.y >= H) b.y -= H;
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = "#070b14";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#dbe7ff";
+    var boids = app.boids;
+    for (var i = 0; i < boids.length; i++) {
+      var b = boids[i];
+      var ang = Math.atan2(b.vy, b.vx);
+      var cos = Math.cos(ang), sin = Math.sin(ang);
+      // triangolo orientato nella direzione della velocità
+      var p1x = b.x + cos * 9, p1y = b.y + sin * 9;
+      var p2x = b.x + (-6 * cos - 4 * sin), p2y = b.y + (-6 * sin + 4 * cos);
+      var p3x = b.x + (-6 * cos + 4 * sin), p3y = b.y + (-6 * sin - 4 * cos);
+      ctx.beginPath();
+      ctx.moveTo(p1x, p1y);
+      ctx.lineTo(p2x, p2y);
+      ctx.lineTo(p3x, p3y);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  var app = {
+    boids: [],
+    paused: true,
+    speed: 1,
+    fps: 0,
+    step: function () {
+      stepPhysics();
+    },
+    reset: function () {
+      app.boids = makeFlock(INITIAL_COUNT);
+      app.paused = true;
+      playBtn.textContent = "Play";
+      updateCount();
+    },
+    togglePlay: function () {
+      app.paused = !app.paused;
+      playBtn.textContent = app.paused ? "Play" : "Pause";
+    },
+    addBoid: function (x, y) {
+      app.boids.push(makeBoid(x, y));
+      updateCount();
+    }
+  };
+  window.app = app;
+
+  playBtn.addEventListener("click", function () {
+    app.togglePlay();
+  });
+  stepBtn.addEventListener("click", function () {
+    app.step();
+  });
+  resetBtn.addEventListener("click", function () {
+    app.reset();
+  });
+  speedSlider.addEventListener("input", function () {
+    app.speed = parseFloat(speedSlider.value);
+    updateSpeedLabel();
+  });
+
+  canvas.addEventListener("click", function (e) {
+    var r = canvas.getBoundingClientRect();
+    app.addBoid(e.clientX - r.left, e.clientY - r.top);
+  });
+
+  // avvio: 60 boids, in pausa, già disegnati
+  app.boids = makeFlock(INITIAL_COUNT);
+  updateCount();
+  updateSpeedLabel();
+  draw();
+
+  var lastT = performance.now();
+  var fpsAccum = 0;
+  var fpsFrames = 0;
+
+  function loop(t) {
+    var dt = t - lastT;
+    lastT = t;
+    if (dt > 0) {
+      fpsAccum += dt;
+      fpsFrames++;
+      if (fpsAccum >= 500) {
+        app.fps = Math.round(1000 * fpsFrames / fpsAccum);
+        fpsEl.textContent = "FPS: " + app.fps;
+        fpsAccum = 0;
+        fpsFrames = 0;
+      }
+    }
+    if (!app.paused) {
+      stepPhysics();
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

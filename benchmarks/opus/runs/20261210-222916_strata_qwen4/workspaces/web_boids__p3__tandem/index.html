@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boids Simulation</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #070b14;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #e6edf7;
+  }
+  #canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: #070b14;
+  }
+  #hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    padding: 14px 18px;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 14px;
+    color: #e6edf7;
+    min-width: 240px;
+    user-select: none;
+  }
+  #hud h1 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  #hud .stats {
+    font-size: 13px;
+    line-height: 1.6;
+    opacity: 0.9;
+  }
+  #hud .controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  #hud button {
+    flex: 1;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e6edf7;
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  #hud button:hover { background: rgba(255,255,255,0.18); }
+  #hud .sliderRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  #speed { flex: 1; accent-color: #7dd3fc; }
+  #speedLabel { min-width: 44px; text-align: right; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="hud">
+  <h1>Boids Simulation</h1>
+  <div class="stats">
+    <div>FPS: <span id="fps">0</span></div>
+    <div>Boids: <span id="count">60</span></div>
+    <div>Velocita: <span id="speedLabel">1.0x</span></div>
+  </div>
+  <div class="controls">
+    <button id="playBtn">Play</button>
+    <button id="stepBtn">Step</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+  <div class="sliderRow">
+    <input type="range" id="speed" min="0.5" max="3.0" step="0.1" value="1.0">
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("canvas");
+  var ctx = canvas.getContext("2d");
+  var fpsEl = document.getElementById("fps");
+  var countEl = document.getElementById("count");
+  var speedLabelEl = document.getElementById("speedLabel");
+  var playBtn = document.getElementById("playBtn");
+  var stepBtn = document.getElementById("stepBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var speedSlider = document.getElementById("speed");
+
+  var W = 0, H = 0;
+  var NUM_BOIDS = 60;
+  var MAX_SPEED = 2.5;
+  var MIN_SPEED = 1.0;
+  var PERCEPTION = 60;
+  var SEP_DIST = 24;
+  var SEP_WEIGHT = 0.06;
+  var ALI_WEIGHT = 0.05;
+  var COH_WEIGHT = 0.004;
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+    draw();
+  }
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function makeBoid(x, y) {
+    var angle = rand(0, Math.PI * 2);
+    var speed = rand(MIN_SPEED, MAX_SPEED);
+    return {
+      x: (x === undefined) ? rand(0, W) : x,
+      y: (y === undefined) ? rand(0, H) : y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed
+    };
+  }
+
+  function makeFlock(n) {
+    var arr = [];
+    for (var i = 0; i < n; i++) arr.push(makeBoid());
+    return arr;
+  }
+
+  var app = {
+    boids: [],
+    running: false,
+    speed: 1.0,
+    fps: 0,
+    step: function () {
+      update();
+      draw();
+    },
+    reset: function () {
+      app.boids = makeFlock(NUM_BOIDS);
+      updateCount();
+      draw();
+    },
+    togglePlay: function () {
+      app.running = !app.running;
+      playBtn.textContent = app.running ? "Pause" : "Play";
+    },
+    addBoid: function (x, y) {
+      app.boids.push(makeBoid(x, y));
+      updateCount();
+      draw();
+    }
+  };
+  window.app = app;
+
+  function updateCount() {
+    countEl.textContent = String(app.boids.length);
+  }
+
+  function update() {
+    var boids = app.boids;
+    var n = boids.length;
+    var percSq = PERCEPTION * PERCEPTION;
+    var sepSq = SEP_DIST * SEP_DIST;
+    for (var i = 0; i < n; i++) {
+      var b = boids[i];
+      var ax = 0, ay = 0;
+      var sx = 0, sy = 0;
+      var avx = 0, avy = 0, acx = 0, acy = 0;
+      var neighbors = 0, sepCount = 0;
+      for (var j = 0; j < n; j++) {
+        if (i === j) continue;
+        var o = boids[j];
+        var dx = o.x - b.x;
+        var dy = o.y - b.y;
+        var dSq = dx * dx + dy * dy;
+        if (dSq < percSq) {
+          avx += o.vx; avy += o.vy;
+          acx += o.x; acy += o.y;
+          neighbors++;
+          if (dSq < sepSq && dSq > 0) {
+            var d = Math.sqrt(dSq);
+            sx -= dx / d;
+            sy -= dy / d;
+            sepCount++;
+          }
+        }
+      }
+      if (neighbors > 0) {
+        ax += (avx / neighbors - b.vx) * ALI_WEIGHT;
+        ay += (avy / neighbors - b.vy) * ALI_WEIGHT;
+        ax += (acx / neighbors - b.x) * COH_WEIGHT;
+        ay += (acy / neighbors - b.y) * COH_WEIGHT;
+      }
+      if (sepCount > 0) {
+        ax += sx * SEP_WEIGHT;
+        ay += sy * SEP_WEIGHT;
+      }
+      b.vx += ax;
+      b.vy += ay;
+      var sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+      if (sp > MAX_SPEED) {
+        b.vx = b.vx / sp * MAX_SPEED;
+        b.vy = b.vy / sp * MAX_SPEED;
+      } else if (sp < MIN_SPEED && sp > 0) {
+        b.vx = b.vx / sp * MIN_SPEED;
+        b.vy = b.vy / sp * MIN_SPEED;
+      }
+      b.x += b.vx * app.speed;
+      b.y += b.vy * app.speed;
+      if (b.x < 0) b.x += W;
+      if (b.x >= W) b.x -= W;
+      if (b.y < 0) b.y += H;
+      if (b.y >= H) b.y -= H;
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = "#070b14";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#7dd3fc";
+    var boids = app.boids;
+    for (var i = 0; i < boids.length; i++) {
+      var b = boids[i];
+      var angle = Math.atan2(b.vy, b.vx);
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(-6, 4);
+      ctx.lineTo(-6, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  playBtn.addEventListener("click", function () { app.togglePlay(); });
+  stepBtn.addEventListener("click", function () {
+    if (!app.running) app.step();
+  });
+  resetBtn.addEventListener("click", function () { app.reset(); });
+  speedSlider.addEventListener("input", function () {
+    app.speed = parseFloat(speedSlider.value);
+    speedLabelEl.textContent = app.speed.toFixed(1) + "x";
+  });
+  canvas.addEventListener("click", function (e) {
+    app.addBoid(e.clientX, e.clientY);
+  });
+  window.addEventListener("resize", resize);
+
+  var lastTime = performance.now();
+  var fpsAccum = 0;
+  var fpsFrames = 0;
+
+  function loop(now) {
+    var dt = now - lastTime;
+    lastTime = now;
+    fpsAccum += dt;
+    fpsFrames++;
+    if (fpsAccum >= 500) {
+      app.fps = Math.round(fpsFrames * 1000 / fpsAccum);
+      fpsEl.textContent = String(app.fps);
+      fpsAccum = 0;
+      fpsFrames = 0;
+    }
+    if (app.running) update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  app.boids = makeFlock(NUM_BOIDS);
+  updateCount();
+  draw();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

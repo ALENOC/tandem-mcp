@@ -1,0 +1,605 @@
+{
+  "reevaluated_at": "2026-12-11T03:50:22.914415+00:00",
+  "repeats": 3,
+  "rule": "success = every repetition passes and the attempt ended inside its budget",
+  "evaluator_sha256": {
+    "check_boids_behavioral.mjs": "1f1a0c7656a34f84c94a195bc78ee4340fbba3299d51c3e1cf219b84a6900c83",
+    "check_orbital_behavioral.mjs": "26d1a1e56c0643440e4a5f7444f8d829d0705363068e365871aab50c9625a8f7",
+    "check_portal_behavioral.mjs": "022849b655a5d9b08ea09aced0adc885b8401ba278b5f92787746bd591e83399",
+    "check_portal_visual.mjs": "0b3be404b1ed83a455d79c525c68b8d6a5cd9ec2e6aac5aad4d0645666801a25",
+    "check_stars.mjs": "bf35a6a7f13dcdd45a7d41038c394a524ab594aab4d4cbc608a5246e7d55805d"
+  },
+  "tasks_fixtures_sha256": {
+    "tasks.py": "4169ee982f97ae3835cbcb7698401f9e604c00ea2927c8df84c00e20471c57f6",
+    "fixtures/orbital_prompt.txt": "ceb359b8d7e0ceb2b7e51ef799a819f9f2cc575406ee62dafbc6996688860668",
+    "fixtures/portal_spec_prompt.txt": "56e0c55e9a7f1bdcc9438fb229d1a00a830bc0b260d099685d5cf0e15ebe95da"
+  },
+  "summary": {
+    "gen_orbital": {
+      "tandem": {
+        "attempts": 3,
+        "successes": 2,
+        "cost_usd_total": 0.5129,
+        "cost_missing": 0,
+        "infra_errors": 0,
+        "cost_usd_per_success": 0.2565,
+        "tokens_total": {
+          "input_tokens": 26,
+          "cache_creation_input_tokens": 35365,
+          "cache_read_input_tokens": 198397,
+          "output_tokens": 9509
+        },
+        "median_wall_seconds": 289.4,
+        "local_tokens_total": 273334
+      }
+    },
+    "gen_portal_spec": {
+      "tandem": {
+        "attempts": 3,
+        "successes": 3,
+        "cost_usd_total": 0.5224,
+        "cost_missing": 0,
+        "infra_errors": 0,
+        "cost_usd_per_success": 0.1741,
+        "tokens_total": {
+          "input_tokens": 20,
+          "cache_creation_input_tokens": 35021,
+          "cache_read_input_tokens": 133991,
+          "output_tokens": 10768
+        },
+        "median_wall_seconds": 442.7,
+        "local_tokens_total": 404548
+      }
+    },
+    "py_cron": {
+      "tandem": {
+        "attempts": 3,
+        "successes": 3,
+        "cost_usd_total": 0.366,
+        "cost_missing": 0,
+        "infra_errors": 0,
+        "cost_usd_per_success": 0.122,
+        "tokens_total": {
+          "input_tokens": 18,
+          "cache_creation_input_tokens": 23878,
+          "cache_read_input_tokens": 113094,
+          "output_tokens": 7614
+        },
+        "median_wall_seconds": 215.8,
+        "local_tokens_total": 206844
+      }
+    },
+    "py_discount": {
+      "tandem": {
+        "attempts": 3,
+        "successes": 3,
+        "cost_usd_total": 0.1968,
+        "cost_missing": 0,
+        "infra_errors": 0,
+        "cost_usd_per_success": 0.0656,
+        "tokens_total": {
+          "input_tokens": 18,
+          "cache_creation_input_tokens": 18366,
+          "cache_read_input_tokens": 111828,
+          "output_tokens": 1374
+        },
+        "median_wall_seconds": 24.2,
+        "local_tokens_total": 23318
+      }
+    },
+    "web_boids": {
+      "tandem": {
+        "attempts": 3,
+        "successes": 3,
+        "cost_usd_total": 0.4889,
+        "cost_missing": 0,
+        "infra_errors": 0,
+        "cost_usd_per_success": 0.163,
+        "tokens_total": {
+          "input_tokens": 26,
+          "cache_creation_input_tokens": 32247,
+          "cache_read_input_tokens": 191895,
+          "output_tokens": 9624
+        },
+        "median_wall_seconds": 287.5,
+        "local_tokens_total": 196446
+      }
+    }
+  },
+  "attempts": [
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "py_discount",
+      "arm": "tandem",
+      "pair": 1,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 24.24,
+      "cost_usd": 0.065624,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 6062,
+        "cache_read_input_tokens": 37220,
+        "output_tokens": 483
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 7688,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "py_discount",
+      "arm": "tandem",
+      "pair": 2,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 24.26,
+      "cost_usd": 0.06668160000000001,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 6245,
+        "cache_read_input_tokens": 37388,
+        "output_tokens": 461
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 7941,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "py_discount",
+      "arm": "tandem",
+      "pair": 3,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 23.86,
+      "cost_usd": 0.06454,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 6059,
+        "cache_read_input_tokens": 37220,
+        "output_tokens": 430
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 7689,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "py_cron",
+      "arm": "tandem",
+      "pair": 1,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 313.26,
+      "cost_usd": 0.1289716,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 8181,
+        "cache_read_input_tokens": 37698,
+        "output_tokens": 2798
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 119707,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "py_cron",
+      "arm": "tandem",
+      "pair": 2,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 215.76,
+      "cost_usd": 0.1197276,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 7853,
+        "cache_read_input_tokens": 37698,
+        "output_tokens": 2467
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 64855,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "py_cron",
+      "arm": "tandem",
+      "pair": 3,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 129.6,
+      "cost_usd": 0.1172956,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 7844,
+        "cache_read_input_tokens": 37698,
+        "output_tokens": 2349
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 22282,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "web_boids",
+      "arm": "tandem",
+      "pair": 1,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 97.76,
+      "cost_usd": 0.13270120000000002,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 9556,
+        "cache_read_input_tokens": 37646,
+        "output_tokens": 2435
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 17289,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "web_boids",
+      "arm": "tandem",
+      "pair": 2,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 748.98,
+      "cost_usd": 0.2276126,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 13237,
+        "cache_read_input_tokens": 116603,
+        "output_tokens": 4917
+      },
+      "num_turns": 7,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "local_tokens": 130283,
+      "local_jobs": [
+        "stuck"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "web_boids",
+      "arm": "tandem",
+      "pair": 3,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 287.51,
+      "cost_usd": 0.1286252,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 9454,
+        "cache_read_input_tokens": 37646,
+        "output_tokens": 2272
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 48874,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "gen_orbital",
+      "arm": "tandem",
+      "pair": 1,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 188.63,
+      "cost_usd": 0.130794,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 9672,
+        "cache_read_input_tokens": 38070,
+        "output_tokens": 2289
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 56425,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "gen_orbital",
+      "arm": "tandem",
+      "pair": 2,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 723.33,
+      "cost_usd": 0.24535459999999998,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 15814,
+        "cache_read_input_tokens": 122433,
+        "output_tokens": 4715
+      },
+      "num_turns": 7,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate",
+        "Bash",
+        "Bash",
+        "Bash",
+        "Bash"
+      ],
+      "local_tokens": 173008,
+      "local_jobs": [
+        "stuck"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "gen_orbital",
+      "arm": "tandem",
+      "pair": 3,
+      "success": false,
+      "verdicts_agree": true,
+      "failed_checks": [
+        "clickSpawnsBurst",
+        "pauseStopsTime",
+        "resetRestoresInitialState"
+      ],
+      "timed_out": false,
+      "wall_seconds": 289.42,
+      "cost_usd": 0.1367348,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 9879,
+        "cache_read_input_tokens": 37894,
+        "output_tokens": 2505
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 43901,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "gen_portal_spec",
+      "arm": "tandem",
+      "pair": 1,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 845.96,
+      "cost_usd": 0.19092420000000004,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 8,
+        "cache_creation_input_tokens": 13018,
+        "cache_read_input_tokens": 57941,
+        "output_tokens": 3758
+      },
+      "num_turns": 4,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate",
+        "mcp__tandem__job_continue"
+      ],
+      "local_tokens": 140919,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 1,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "gen_portal_spec",
+      "arm": "tandem",
+      "pair": 2,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 376.96,
+      "cost_usd": 0.16717179999999998,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 11002,
+        "cache_read_input_tokens": 37959,
+        "output_tokens": 3577
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 161548,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    },
+    {
+      "run": "20261210-222916_strata_qwen4",
+      "task": "gen_portal_spec",
+      "arm": "tandem",
+      "pair": 3,
+      "success": true,
+      "verdicts_agree": true,
+      "failed_checks": [],
+      "timed_out": false,
+      "wall_seconds": 442.72,
+      "cost_usd": 0.16431020000000002,
+      "cost_missing": false,
+      "infra_error": false,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 11001,
+        "cache_read_input_tokens": 38091,
+        "output_tokens": 3433
+      },
+      "num_turns": 3,
+      "tool_uses": [
+        "ToolSearch",
+        "mcp__tandem__delegate"
+      ],
+      "local_tokens": 102081,
+      "local_jobs": [
+        "verified"
+      ],
+      "hints": 0,
+      "visual_strikes": 0,
+      "visual_review": []
+    }
+  ],
+  "note": "Sensitivity check, not part of the headline: the first Tandem pass of run 20261210-222916_strata_qwen4 (counterbalanced with the Direct arm, same CLI), superseded by run 20261211-030604_strata_qwen4_tandem after the ui_test region fix. Boids pair 2 and Orbital pair 2 ended with Opus patching the page through Bash after the local job got stuck on that bug."
+}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON PORTAL 3D</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    height: 100%;
+    background: #03020a;
+  }
+  #c {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+  }
+  #hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    background: rgba(20, 20, 40, 0.35);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 14px;
+    padding: 14px 18px;
+    color: #eaf6ff;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    user-select: none;
+  }
+  #hud .title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #00e5ff;
+    text-shadow: 0 0 8px rgba(0, 229, 255, 0.55);
+    margin-bottom: 8px;
+  }
+  #hud .stats {
+    display: flex;
+    gap: 14px;
+    font-size: 12px;
+    color: #9fd8ff;
+    margin-bottom: 10px;
+  }
+  #hud .controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  #hud button {
+    background: rgba(0, 229, 255, 0.12);
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    color: #bff4ff;
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  #hud button:hover {
+    background: rgba(0, 229, 255, 0.25);
+  }
+  #hud .speedrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #9fd8ff;
+  }
+  #hud input[type="range"] {
+    width: 140px;
+    accent-color: #00e5ff;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="title">NEON PORTAL 3D</div>
+  <div class="stats">
+    <span id="fps">FPS: 0</span>
+    <span id="polys">POLYS: 0</span>
+    <span id="parts">PARTS: 110</span>
+  </div>
+  <div class="controls">
+    <button id="btnPause">Pause</button>
+    <button id="btnOrbit">Orbit ON</button>
+    <button id="btnReset">Reset</button>
+  </div>
+  <div class="speedrow">
+    <input type="range" id="speed" min="0.2" max="3.0" step="0.1" value="1.0">
+    <span id="speedVal">1.0x</span>
+  </div>
+</div>
+<script src="engine3d.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
