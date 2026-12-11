@@ -14,7 +14,7 @@
     <div class="wrap">
       <img class="logo" src="logo.svg" alt="Tandem MCP logo" width="160" height="68">
       <h1>Direct vs Tandem</h1>
-      <p class="lead">Same request, same orchestrator (<b>Opus 5.5</b>). <span class="arm-d">Direct</span>: Opus writes the code. <span class="arm-t">Tandem</span>: Opus writes one contract, a local model (<code>qwen3.8-27b</code>) writes, tests and repairs the code with no cloud call, and Opus gets back a one-line receipt.</p>
+      <p class="lead">Same request, same orchestrator (<b>Opus 5.5</b>). <span class="arm-d">Direct</span>: Opus writes the code. <span class="arm-t">Tandem</span>: Opus writes one contract, a local model (<code>qwen4-35b-a3b</code>, served by Strata) writes, tests and repairs the code with no cloud call, and Opus gets back a one-line receipt.</p>
     </div>
   </header>
   <nav class="tabs wrap" aria-label="Sections">
@@ -73,20 +73,20 @@
     <section id="method" aria-labelledby="h-method">
       <h2 id="h-method">Method</h2>
       <ul class="method">
-        <li><b>Counterbalanced pairs:</b> one 4.2.0 campaign from scratch (<code>v4_2</code>), five tasks, three pairs per task, in fresh workspaces; the arm that runs first alternates from pair to pair. Every attempt is counted, including incidents and attempts that Opus patched after a local failure. Since no Direct portal passed, 3 more Direct-only portal attempts were run the next day: they are listed as <i>rerun</i> under Every attempt and kept out of all totals (unpaired, Claude Code 2.1.332).</li>
+        <li><b>Pairs:</b> five tasks, three pairs per task, in fresh workspaces. The Direct arm comes from run <code>20261210-222916_strata_qwen4</code>; the Tandem arm from run <code>20261211-030604_strata_qwen4_tandem</code>, rerun alone on Tandem 4.3.0 after a fix, so the arms ran hours apart and are not interleaved. Every attempt is counted. A first Tandem pass (counterbalanced, same CLI as Direct, superseded after a ui_test pixel-region bug) is kept as a sensitivity check in <code>REEVAL_STRATA_FIRST_PASS.json</code> and is not in the totals: 14/15, $0.149 per success (-48%). The evaluators and the portal task changed in 4.3.0, so numbers are not comparable with earlier campaigns.</li>
         <li><b>Same isolated setup:</b> both arms run <code>claude -p</code> with no user settings, plugins or project instructions. The Tandem arm adds the MCP server in the autonomous profile and the suffix "Usa Tandem."</li>
         <li><b>Cloud cost:</b> <code>total_cost_usd</code> reported by the run, at list prices. Failed attempts are counted in the cost.</li>
-        <li><b>Success:</b> <span id="rule"></span>. The evaluator is independent and neither arm sees it (identical SHA-256 to 4.0.0 and 4.1.0).</li>
-        <li><b>Test machine:</b> Intel Core i9-9900K, AMD Radeon RX 6800 series (16 GB VRAM), Ubuntu 26.04. LM Studio with the llama.cpp Vulkan runtime 2.82.0.</li>
-        <li><b>Local model:</b> <code>Qwen3.8-27B-UD-IQ3_S</code> (unsloth GGUF, about 3 bits per weight, 12 GB) with <code>mmproj-F16.gguf</code>, loaded as <code>type=vlm</code> so the same model reviews the screenshots. All layers on the GPU, 40,960-token context, KV cache K <code>q8_0</code> / V <code>q4_0</code>, one session, reasoning on (1,024-token budget), temperature 0.1, up to 12,000 tokens per step, prefix-stable prompt cache, 40 FPS web-check gate.</li>
-        <li><b>Visual feedback (4.2.0):</b> on web work the local VLM reviews the 1280x800 screenshot against the contract (up to 2 send-backs), and the same screenshot is attached to the receipt Opus reads. In this run: 7 local reviews, 2 strikes (both false positives), 3 Opus hints after seeing the screenshot.</li>
+        <li><b>Success:</b> <span id="rule"></span>. The evaluator is independent and neither arm sees it (SHA-256 in the report).</li>
+        <li><b>Test machine:</b> Intel Core i9-9900K, AMD Radeon RX 6800 series (16 GB VRAM), 22 GiB RAM, Ubuntu 26.04. Local model served by Strata 0.2.29 (HIP engine for RX 6000).</li>
+        <li><b>Local model:</b> <code>qwen4-35b-a3b-gsq-rco-iq3_xxs</code> (Qwen4 35B A3B, mixture of experts, about 3B active parameters per token), text only. GSQ-RCO IQ3_XXS trunk plus a UD-Q6_K_XL part, expert cache, 262,144-token maximum context with 32,768 tokens resident in VRAM, KV cache int8, multi-token prediction with 3 speculative tokens, one request at a time. About 90 to 107 tokens/s while writing.</li>
+        <li><b>Visual feedback:</b> the local model is text-only, so no local visual review ran; Opus still gets the 1280x800 screenshot on every web receipt.</li>
         <li><b>Not counted in the cloud cost:</b> local model time and power, shown as local tokens and wall time.</li>
       </ul>
       <p class="sub">Full report, raw data and scripts: <code>docs/BENCHMARKS.md</code> and <code>benchmarks/opus/</code> in the repository.</p>
     </section>
   </main>
 
-  <footer class="wrap foot">Tandem MCP 4.2.0 · re-evaluated <span id="when"></span><br>MIT license · original work by Alessandro Nocentini (<a href="https://github.com/ALENOC">ALENOC</a>) · <a href="https://github.com/ALENOC/tandem-mcp">github.com/ALENOC/tandem-mcp</a></footer>
+  <footer class="wrap foot">Tandem MCP 4.3.0 · re-evaluated <span id="when"></span><br>MIT license · original work by Alessandro Nocentini (<a href="https://github.com/ALENOC">ALENOC</a>) · <a href="https://github.com/ALENOC/tandem-mcp">github.com/ALENOC/tandem-mcp</a></footer>
   <script src="app.js"></script>
 </body>
 </html>

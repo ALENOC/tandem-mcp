@@ -6,13 +6,13 @@
 \usepackage[margin=1.55cm]{geometry}
 \usepackage{graphicx,booktabs,tabularx,enumitem,microtype,xcolor}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{pdftitle={Architettura di Tandem MCP 4.2.0},pdfauthor={Alessandro Nocentini (ALENOC)},pdflang={it}}
+\hypersetup{pdftitle={Architettura di Tandem MCP 4.3.0},pdfauthor={Alessandro Nocentini (ALENOC)},pdflang={it}}
 \setlist{nosep,leftmargin=1.2em}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{2.8pt}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 
-\title{\vspace{-1.8em}Architettura di Tandem MCP\\\large Versione 4.2.0: orchestratore cloud, esecutore locale}
+\title{\vspace{-1.8em}Architettura di Tandem MCP\\\large Versione 4.3.0: orchestratore cloud, esecutore locale}
 \author{Alessandro Nocentini (ALENOC)\\\small\url{https://github.com/ALENOC/tandem-mcp}}
 \date{Novembre 2026}
 
@@ -24,7 +24,7 @@
 Tandem MCP è un server Model Context Protocol che permette al modello della chat di affidare parte di un
 lavoro di programmazione a un modello che gira sul proprio computer. L'orchestratore cloud (Claude Code,
 Codex, Antigravity, Gemini CLI o un altro client MCP) tiene progetto, contratti e revisione. Il modello
-locale (LM Studio, Ollama, llama.cpp, vLLM o un server compatibile OpenAI) legge i file grandi e scrive il
+locale (LM Studio, Ollama, llama.cpp, Strata, vLLM o un server compatibile OpenAI) legge i file grandi e scrive il
 codice entro i limiti del contratto, e Tandem controlla ogni risultato prima che arrivi all'orchestratore.
 
 \begin{center}
@@ -89,16 +89,16 @@ Modulo & Compito\\
 \end{itemize}
 
 \section{Risparmio misurato}
-Con Opus 5.5 come orchestratore e il profilo autonomo (campagna 4.2.0 \code{v4_2}, cinque compiti, tre coppie
-bilanciate ciascuno, 15 tentativi per braccio), entrambi i bracci hanno ottenuto 10/15 risultati nel budget e Tandem
-ha ridotto la spesa cloud totale e il costo per successo del 53\% (\$0,202 contro \$0,429), con il 68\% di token di
-output in meno (-49\% per successo escludendo uno stallo API cloud di 82 minuti sul braccio diretto). I compiti medi
-e grandi hanno risparmiato dal 22\% al 51\% per successo e il portale 3D è costato il 68\% in meno per portale consegnato; la
-correzione di 5 righe costa l'8\% in più e resta diretta. Il tempo mediano di Tandem sui compiti comuni è sceso da
-25 min (4.0.0) a 19 min (4.1.0) a 16 min, ancora circa 12 volte più lento del diretto. Tutte le pagine Tandem
-promosse girano a 60 FPS. Il VLM locale ha revisionato 7 pagine (2 segnalazioni, entrambe falsi positivi) e Opus ha
-inviato 3 suggerimenti visivi dopo aver visto lo screenshot della ricevuta. Modello locale: Qwen3.8 27B IQ3\_S con
-\code{mmproj-F16} (\code{type=vlm}, contesto 40.960 token) su GPU AMD Radeon RX 6800 serie (16 GB). Dettagli:
-\code{docs/BENCHMARKS.md} e \url{https://alenoc.github.io/tandem-mcp/}.
+Con Opus 5.5 come orchestratore e il profilo autonomo (campagna 4.3.0, cinque compiti, tre coppie ciascuno, 15
+tentativi per braccio), il braccio diretto ha ottenuto 15/15 risultati nel budget e Tandem 14/15. Tandem ha ridotto
+la spesa cloud totale del 53\% e il costo cloud per successo del 50\% (\$0,144 contro \$0,285), con il 71\% di token
+di output in meno. I compiti medi e grandi hanno risparmiato dal 42\% al 58\% per successo; la correzione di 5 righe
+costa il 42\% in più (circa il 7\% senza un tentativo con la cache dei prompt cloud fredda) e resta diretta. Il tempo
+mediano di Tandem è stato da 2,6 a 10 min sui compiti medi e grandi, contro 48 s a 2,3 min del diretto. L'unico
+fallimento di Tandem è un portale con troppi pixel quasi bianchi per il valutatore. Tutte le pagine promosse girano
+a 60 FPS; le pagine dirette sono più rifinite. Una prima passata Tandem, sostituita dopo una correzione alle regioni
+in pixel di \code{tandem:ui_test}, ha dato 14/15 a \$0,149 per successo (-48\%). Modello locale: Qwen4 35B A3B
+(\code{qwen4-35b-a3b-gsq-rco-iq3_xxs}, solo testo) su Strata con contesto di 262.144 token, su GPU AMD Radeon RX
+6800 serie (16 GB). Dettagli: \code{docs/BENCHMARKS.md} e \url{https://alenoc.github.io/tandem-mcp/}.
 
 \end{document}

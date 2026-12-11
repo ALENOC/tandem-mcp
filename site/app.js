@@ -2,23 +2,23 @@
 
 const TASKS = {
   py_discount: { name: "5-line bug fix", kind: "Python edit",
-    why: "3/3 on both arms; Tandem costs 8% more on an edit this small (10% in 4.0.0), so the guide routes edits under about 30 lines direct." },
+    why: "3/3 on both arms; Tandem costs 42% more on an edit this small. Pair 1 was the first attempt of the Tandem run and paid a cold cloud prompt cache ($0.134); pairs 2 and 3 cost $0.068 and $0.066 against $0.063 direct (+7%). The guide routes edits under about 30 lines direct." },
   py_cron: { name: "Cron parser module with tests", kind: "Python module",
-    why: "Tandem lost pair 2: the local job ran out of time twice (the job_continue hint opened a second window), then Opus patched the file itself, 31 minutes over budget." },
+    why: "3/3 on both arms. Every Tandem job ended verified on the first delegate call, with no hints and no stuck jobs; Tandem costs 51% less per success but takes about 7 minutes against 55 seconds." },
   web_boids: { name: "Boids web simulation", kind: "Web page",
-    why: "3/3 on both arms, all at 60 FPS. Pair 2 Tandem ended blocked on a broken check in Opus's contract, but the local page passes. The 2 local VLM strikes (pair 1) were false positives." },
+    why: "3/3 on both arms, no hints and no stuck jobs in the Tandem run. Tandem costs 42% less per success and takes 2.7 minutes against 48 seconds." },
   gen_orbital: { name: "Orbital web simulation", kind: "Web page",
-    why: "1/3 on both arms; the evaluator's interaction checks fail most pages of both arms. Direct pair 1 lost 82 minutes to a cloud API stall (its page passes). Opus sent 2 visual hints after seeing the screenshot." },
-  gen_portal: { name: "3D neon portal (4 files)", kind: "3D web app",
-    why: "No Direct portal passed (interactions or visual), nor did 3 more in an unpaired Direct-only rerun: 0/6, $0.562 per attempt (rerun listed under Every attempt, not in the totals). Tandem pair 2 passed at 60 FPS after one visual hint; pair 1 got stuck and Opus patched it (still failing, 12 FPS)." },
+    why: "3/3 on both arms, all verified on the first delegate call. Tandem costs 58% less per success. Direct pages show more polish (titled HUD, labelled stats, glowing planets); Tandem pages are plainer and do what the prompt asks." },
+  gen_portal_spec: { name: "3D neon portal (4 files)", kind: "3D web app",
+    why: "Direct 3/3, Tandem 2/3. Tandem pair 3 fails the visual check (5,659 near-white pixels against a limit of 4,500; the prompt only says to keep glows soft) while its controls pass. Pair 2 needed a second delegate call after a ui_test step was written in the wrong form. No hints or stuck jobs. Tandem costs 50% less per success, takes about 10 minutes against 2.3." },
 };
-const ORDER = ["py_discount", "py_cron", "web_boids", "gen_orbital", "gen_portal"];
-const RUN_TAG = (a) => (a.supplementary ? "rerun " : "");
+const ORDER = ["py_discount", "py_cron", "web_boids", "gen_orbital", "gen_portal_spec"];
+const RUN_TAG = () => "";
 const DEMOS = {
-  orbital: { d: "orbital/direct", t: "orbital/tandem", cd: "pair 3 · passed · $0.30 · 86 s", ct: "pair 3 · passed · $0.16 · 14 min",
-    note: "Same pair, the only one where both arms pass. Both run at 60 FPS. Direct adds polish not asked for (glow halos, ringed planet, usage hint); Tandem is plainer, with a HUD fixed by one Opus hint after the screenshot." },
-  portal: { d: "portal/direct", t: "portal/tandem", cd: "pair 2 · failed (interactions) · $0.59 · 134 s", ct: "pair 2 · passed · $0.15 · 40 min",
-    note: "Same pair; Tandem pair 2 is the only portal of either arm that passed. Both run at 60 FPS. Direct's scene is richer and fills the frame but fails interactions; Tandem's is correct but small and plain." },
+  orbital: { d: "orbital/direct", t: "orbital/tandem", cd: "pair 1 · passed · $0.29 · 65 s", ct: "pair 1 · passed · $0.14 · 2.6 min",
+    note: "Pair 1 of each arm, the first pair, not picked for looks. Both run at 60 FPS. Direct adds polish not asked for (titled HUD, labelled stats, usage hint, glowing planets with comet-like trails); Tandem is plainer (compact HUD, flat planet dots, thin trails)." },
+  portal: { d: "portal/direct", t: "portal/tandem", cd: "pair 1 · passed · $0.53 · 2.2 min", ct: "pair 1 · passed · $0.17 · 14 min",
+    note: "Pair 1 of each arm, both passed at 60 FPS and draw every element the prompt asks for. Direct draws solid dark faces with neon edges and filled crystals from a side angle; Tandem draws a neon wireframe with the two counter-rotating rings and the glowing core clearly visible. Different looks, comparable completeness." },
 };
 // pages render at a desktop size and are scaled down; a phone gets a smaller virtual size so the controls stay legible
 const viewW = (stage) => (stage.clientWidth < 560 ? 760 : 1280);
@@ -54,7 +54,7 @@ function renderKpis(data) {
     c.append(el("div", "big" + (neutral ? " neutral" : ""), big), el("div", "lbl", lbl), el("div", "det", det));
     box.append(c);
   }
-  $("#note-punctual").innerHTML = `<b>Trade-off and caveats:</b> Tandem is about 12x slower (median 11 to 33 min against 1 to 2.5 min on medium and large tasks). Small edits cost 8% more and stay direct. Without the 82-minute API stall on Direct Orbital: $0.202 vs $0.394 (-49%). The late Tandem Cron counted under "ignoring budget" was patched by Opus after the local job ran out of time; Tandem Portal pair 1 was also patched by Opus and still failed. 3 pairs per task: a 1-success gap is not decisive.`;
+  $("#note-punctual").innerHTML = `<b>Trade-off and caveats:</b> Tandem is about 4.7x slower in total (79 against 17 minutes over all 15 attempts); medians are 2.6 to 10 min against 48 s to 2.3 min on medium and large tasks. Small edits cost 42% more (+7% without the cold-cache first attempt) and stay direct. The Direct and Tandem arms ran hours apart, not interleaved; the first counterbalanced Tandem pass gave $0.149 per success (-48%). 3 pairs per task: a 1-success gap is not decisive.`;
 }
 
 function renderTasks(data) {
@@ -102,7 +102,7 @@ function renderTokens(data) {
 function renderAttempts(data, filter) {
   const box = $("#attempt-list");
   box.textContent = "";
-  for (const a of [...data.attempts, ...(data.supplementary || [])].filter((x) => filter === "all" || x.task === filter)) {
+  for (const a of data.attempts.filter((x) => filter === "all" || x.task === filter)) {
     const st = a.success ? ["ok", "pass"] : a.timed_out && !a.failed_checks.length ? ["late", "correct, late"] : ["ko", "fail"];
     const c = el("div", "att " + a.arm);
     c.append(el("div", "top", `<span>${TASKS[a.task].name.split(" (")[0]} · ${RUN_TAG(a)}p${a.pair} · <span class="${a.arm === "direct" ? "arm-d" : "arm-t"}">${a.arm}</span></span><span class="st ${st[0]}">${st[1]}</span>`));
@@ -110,7 +110,6 @@ function renderAttempts(data, filter) {
     if (a.arm === "tandem") dl += `<dt>Local tokens</dt><dd>${k(a.local_tokens)}</dd>`;
     if (a.arm === "tandem" && a.local_jobs && a.local_jobs.length) dl += `<dt>Local job</dt><dd>${a.local_jobs.join(", ")}</dd>`;
     if (a.hints) dl += `<dt>Opus hints</dt><dd>${a.hints}</dd>`;
-    if (a.visual_review && a.visual_review.length) dl += `<dt>VLM review</dt><dd>${a.visual_review.join(", ")}${a.visual_strikes ? ` (${a.visual_strikes} strikes)` : ""}</dd>`;
     if (a.failed_checks.length) dl += `<dt>Failed</dt><dd>${a.failed_checks.join(", ")}</dd>`;
     c.append(el("dl", "", dl));
     box.append(c);

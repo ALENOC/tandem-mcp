@@ -47,73 +47,74 @@ In short: without a server, the agent still reads and writes everything the loca
 
 ## Does it save cloud tokens?
 
-Yes, on medium and large work. With **Opus 5.5** as the orchestrator in Claude Code and the autonomous profile (Tandem **4.2.0**), Opus writes a contract once. Tandem's local model then writes the code and repairs it against the checks, with no cloud call, and Opus gets back one line plus, on web work, a 1280x800 screenshot. In a fresh campaign of five tasks, three counterbalanced pairs each (15 attempts per arm), both arms delivered **10/15** results inside the budget, and Tandem cut the total cloud bill and the cost per successful result by **53%** (`$0.202` against `$0.429`), using **68% fewer output tokens**.
+Yes, on medium and large work. With **Opus 5.5** as the orchestrator in Claude Code and the autonomous profile (Tandem **4.3.0**), Opus writes a contract once. The local model, **Qwen4 35B A3B** served by **Strata** on one 16 GB GPU, then writes the code and repairs it against the checks with no cloud call, and Opus gets back one line plus, on web work, a 1280x800 screenshot. Over five tasks with three pairs each (15 attempts per arm), Direct delivered **15/15** and Tandem **14/15**, and Tandem cut the total cloud bill by **53%** and the cost per successful result by **50%** (`$0.144` against `$0.285`), using **71% fewer output tokens**.
 
 | Task | Cloud saving with Tandem |
 | --- | ---: |
-| 5-line bug fix | none (8% more) |
-| Cron parser module with tests | **22%** |
-| Boids web simulation | **38%** |
-| Orbital web simulation | **51%** |
-| 3D neon portal (4 files) | **68%**\* |
-| **All tasks** | **53%** |
+| 5-line bug fix | none (42% more\*) |
+| Cron parser module with tests | **51%** |
+| Boids web simulation | **42%** |
+| Orbital web simulation | **58%** |
+| 3D neon portal (4 files) | **50%** |
+| **All tasks** | **50%** |
 
-Saving on the cloud cost per working result, at list prices, with failed attempts counted. Run `20261124-174810_v4_2`, report [`REEVAL_4_2.json`](benchmarks/opus/REEVAL_4_2.json), evaluated three times per artifact by the same independent evaluators as 4.0.0 and 4.1.0 (identical SHA-256).
+Saving on the cloud cost per working result, at list prices, with failed attempts counted. Report [`REEVAL_STRATA.json`](benchmarks/opus/REEVAL_STRATA.json): every artifact was checked three times by independent evaluators that neither arm sees, and all 30 verdicts agreed.
 
-\* 3D portal: saving on the cost per portal delivered. The Direct portals run, but none passes the evaluator, which also checks things the prompt does not ask for ([details](docs/BENCHMARKS.md#direct-portal-rerun-supplementary-not-paired)).
+\* The first Tandem attempt ran on a cold cloud prompt cache (`$0.134`); the other two cost about 7% more than Direct.
 
 The trade-offs:
 
-- **Small edits do not pay:** the 5-line fix cost **+8%** with Tandem (`+10%` in 4.0.0). Tandem tells Opus to do edits under about 30 lines itself.
-- **Time:** a Tandem result takes a median of 11 to 33 minutes on medium and large tasks, against 1 to 2.5 minutes direct. On the four tasks shared with earlier versions the Tandem median went from 25 min (4.0.0) to 19 min (4.1.0) to 16 min (4.2.0).
-- **Not every loss is visible in the totals:** two Tandem attempts ended with Opus patching the files itself after the local job failed (Cron pair 2, out of time; Portal pair 1, stuck). Both still failed and are counted as failures. Cron pair 2 also ran 31 minutes over budget because `job_continue` opened a second full local time window.
-- **Incident:** one Direct attempt (Orbital pair 1) hit an 82-minute cloud API stall and ran over budget; its page passes the evaluator. Without it, Direct is `$0.394` per success (10/14) and Tandem still saves **49%**.
-- **Sample size:** with 3 pairs per task, a 1-success gap is not statistically decisive.
-- **Visual review:** the local VLM reviewed 7 of the 9 Tandem web pages and raised 2 strikes, both false positives (see [BENCHMARKS](docs/BENCHMARKS.md#visual-review-and-screenshots)). After seeing the attached screenshot, Opus sent 3 visual `job_continue` hints (HUD labels, HUD overflow, portal grid and rings), at $0.02 to $0.04 of extra cloud cost each. All Tandem web pages that passed run at 60 FPS at 1280x800. Direct pages still have more visual polish.
+- **Quality:** Direct 15/15, Tandem 14/15. The Tandem miss is portal pair 3: its controls pass, but the scene has 5,659 near-white pixels in the evaluator's sample area against a limit of 4,500 (the prompt only asks for "no large white areas"). With 3 pairs per task, a 1-success gap is not decisive. Direct pages still have more visual polish; the Tandem pages do what the prompt asks, at 60 FPS.
+- **Time:** a Tandem result takes a median of 2.6 to 10 minutes on medium and large tasks, against 48 seconds to 2.3 minutes direct. All 15 Tandem attempts took 79 minutes, all 15 Direct attempts 17.
+- **Small edits do not pay:** Tandem tells Opus to do edits under about 30 lines itself.
+- **How the arms ran:** both arms first ran as counterbalanced pairs. In that pass, two Tandem jobs got stuck on a Tandem bug (pixel regions in `tandem:ui_test`, fixed in 4.3.0) and Opus patched them itself, so the 15 Tandem attempts were run again on the fixed code. The report takes Direct from the first run and Tandem from the second. The superseded first Tandem pass, re-checked the same way, gave 14/15 at `$0.149` per success (**-48%**), so the result does not depend on which pass is used ([`REEVAL_STRATA_FIRST_PASS.json`](benchmarks/opus/REEVAL_STRATA_FIRST_PASS.json)).
+- **No local visual review:** this Qwen4 build is text-only, so Tandem skipped the screenshot review by the local model. Opus still saw the screenshot on every web receipt, and sent no visual hints.
 
-Test machine: Intel Core i9-9900K, AMD Radeon RX 6800 series GPU with 16 GB VRAM, LM Studio (llama.cpp Vulkan runtime 2.82.0) running `Qwen3.8-27B-UD-IQ3_S` with `mmproj-F16.gguf` (loaded as `type=vlm`, so the same model also does the visual review) fully on the GPU with a 40,960-token context. [Full hardware and model settings](docs/BENCHMARKS.md#test-machine-and-local-model)
+Test machine: Intel Core i9-9900K, AMD Radeon RX 6800 series GPU with 16 GB VRAM, Strata 0.2.29 (HIP engine) running `qwen4-35b-a3b-gsq-rco-iq3_xxs` with a 262,144-token context (32,768 tokens resident on the GPU), int8 KV cache and 3-token speculative decoding. [Full hardware and model settings](docs/BENCHMARKS.md#test-machine-and-local-model)
 
-[All results, method and earlier iterations](docs/BENCHMARKS.md) · [Interactive comparison, also on mobile](https://alenoc.github.io/tandem-mcp/)
+[All results and method](docs/BENCHMARKS.md) · [Interactive comparison, also on mobile](https://alenoc.github.io/tandem-mcp/)
 
 ### 3D neon portal
 
 <table>
   <tr>
-    <th width="50%">Direct (v4_2, pair 2)</th>
-    <th width="50%">With Tandem (v4_2, pair 2)</th>
+    <th width="50%">Direct (pair 1)</th>
+    <th width="50%">With Tandem (pair 1)</th>
   </tr>
   <tr>
     <td><img src="benchmarks/opus/gifs/portal_direct.gif" width="100%" alt="3D portal written directly by Opus"></td>
     <td><img src="benchmarks/opus/gifs/portal_tandem.gif" width="100%" alt="3D portal written by the local model through Tandem"></td>
   </tr>
   <tr>
-    <td align="center">$0.59 cloud · 134 s · failed (interactions) · 60 FPS</td>
-    <td align="center">$0.15 cloud · 40 min · passed · 60 FPS · 1 visual hint</td>
+    <td align="center">$0.53 cloud · 2.2 min · passed · 60 FPS</td>
+    <td align="center">$0.17 cloud · 14 min · passed · 60 FPS</td>
   </tr>
 </table>
 
-The only Tandem portal that passed, next to the Direct portal from the same pair (no Direct portal passed the evaluator). Direct's scene is richer and fills the frame; Tandem's is correct but small and plain.
+Both draw every element the prompt asks for. Direct draws solid faces with neon edges; Tandem draws a neon wireframe with the two portal rings and the core clearly visible.
 
 ### Orbital simulation
 
 <table>
   <tr>
-    <th width="50%">Direct (v4_2, pair 3)</th>
-    <th width="50%">With Tandem (v4_2, pair 3)</th>
+    <th width="50%">Direct (pair 1)</th>
+    <th width="50%">With Tandem (pair 1)</th>
   </tr>
   <tr>
     <td><img src="benchmarks/opus/gifs/orbital_direct.gif" width="100%" alt="Orbital simulation written directly by Opus"></td>
     <td><img src="benchmarks/opus/gifs/orbital_tandem.gif" width="100%" alt="Orbital simulation written by the local model through Tandem"></td>
   </tr>
   <tr>
-    <td align="center">$0.30 cloud · 86 s · passed · 60 FPS</td>
-    <td align="center">$0.16 cloud · 14 min · passed · 60 FPS · 1 visual hint</td>
+    <td align="center">$0.29 cloud · 65 s · passed · 60 FPS</td>
+    <td align="center">$0.14 cloud · 2.6 min · passed · 60 FPS</td>
   </tr>
 </table>
 
+Direct adds polish not asked for (titled HUD, labelled stats, glowing planets); Tandem is plainer. Pair 1 is shown for both tasks: every attempt of both arms passed in that pair.
+
 ## Try it
 
-Start a local OpenAI-compatible model server and load a model. LM Studio usually listens at `http://127.0.0.1:1234/v1`. You will also need Python 3.11 or newer and, for secure command execution on Linux, Bubblewrap.
+Start a local OpenAI-compatible model server and load a model. LM Studio usually listens at `http://127.0.0.1:1234/v1`, Ollama at `11434`, llama.cpp and Strata at `8080`; Tandem finds the one with a loaded model. You will also need Python 3.11 or newer and, for secure command execution on Linux, Bubblewrap.
 
 ```sh
 git clone https://github.com/ALENOC/tandem-mcp

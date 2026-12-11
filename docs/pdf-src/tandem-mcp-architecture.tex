@@ -6,13 +6,13 @@
 \usepackage[margin=1.7cm]{geometry}
 \usepackage{graphicx,booktabs,tabularx,enumitem,microtype,xcolor}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{pdftitle={Tandem MCP Architecture 4.2.0},pdfauthor={Alessandro Nocentini (ALENOC)}}
+\hypersetup{pdftitle={Tandem MCP Architecture 4.3.0},pdfauthor={Alessandro Nocentini (ALENOC)}}
 \setlist{nosep,leftmargin=1.2em}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{3.5pt}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 
-\title{\vspace{-1.6em}Tandem MCP Architecture\\\large Version 4.2.0: cloud orchestrator, local executor}
+\title{\vspace{-1.6em}Tandem MCP Architecture\\\large Version 4.3.0: cloud orchestrator, local executor}
 \author{Alessandro Nocentini (ALENOC)\\\small\url{https://github.com/ALENOC/tandem-mcp}}
 \date{November 2026}
 
@@ -24,7 +24,7 @@
 Tandem MCP is a Model Context Protocol server that lets the model in your chat hand part of a coding
 task to a model running on your own machine. The cloud orchestrator (Claude Code, Codex, Antigravity,
 Gemini CLI or another MCP client) keeps design, contracts and review. The local model (LM Studio, Ollama,
-llama.cpp, vLLM or any OpenAI-compatible server) reads large files and writes code inside the limits of
+llama.cpp, Strata, vLLM or any OpenAI-compatible server) reads large files and writes code inside the limits of
 the contract, and Tandem checks every result before it reaches the orchestrator.
 
 \begin{center}
@@ -88,15 +88,15 @@ Module & Responsibility\\
 \end{itemize}
 
 \section{Measured savings}
-With Opus 5.5 as the orchestrator and the autonomous profile (4.2.0 campaign \code{v4_2}, five tasks, three
-counterbalanced pairs each, 15 attempts per arm), both arms delivered 10/15 results in budget and Tandem cut total
-cloud spend and cloud cost per success by 53\% (\$0.202 vs \$0.429), with 68\% fewer output tokens (-49\% per
-success without one 82-minute cloud API stall on the direct arm). Medium and large tasks saved 22\% to 51\% per
-success, and the 3D portal cost 68\% less per portal delivered; the 5-line fix cost 8\% more and stays direct. Median Tandem
-time on the shared tasks went from 25 min (4.0.0) to 19 min (4.1.0) to 16 min, still about 12x slower than direct.
-Every passing Tandem page runs at 60 FPS. The local VLM reviewed 7 pages (2 false-positive strikes) and Opus sent
-3 visual hints after seeing the receipt screenshot. Local model: Qwen3.8 27B IQ3\_S with \code{mmproj-F16}
-(\code{type=vlm}, 40,960-token context) on an AMD Radeon RX 6800 series GPU (16 GB). Details:
-\code{docs/BENCHMARKS.md} and \url{https://alenoc.github.io/tandem-mcp/}.
+With Opus 5.5 as the orchestrator and the autonomous profile (4.3.0 campaign, five tasks, three pairs each, 15
+attempts per arm), the direct arm delivered 15/15 results in budget and Tandem 14/15. Tandem cut total cloud spend by
+53\% and cloud cost per success by 50\% (\$0.144 vs \$0.285), with 71\% fewer output tokens. Medium and large tasks
+saved 42\% to 58\% per success; the 5-line fix cost 42\% more (about 7\% more without one attempt on a cold cloud
+prompt cache) and stays direct. Median Tandem time was 2.6 to 10 min on medium and large tasks, against 48 s to
+2.3 min direct. The one Tandem miss is a portal with too many near-white pixels for the evaluator. Every passing
+page runs at 60 FPS; direct pages have more visual polish. A first Tandem pass, superseded after a fix to pixel
+regions in \code{tandem:ui_test}, gave 14/15 at \$0.149 per success (-48\%). Local model: Qwen4 35B A3B
+(\code{qwen4-35b-a3b-gsq-rco-iq3_xxs}, text only) on Strata with a 262,144-token context, on an AMD Radeon RX 6800
+series GPU (16 GB). Details: \code{docs/BENCHMARKS.md} and \url{https://alenoc.github.io/tandem-mcp/}.
 
 \end{document}

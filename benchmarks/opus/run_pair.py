@@ -23,7 +23,7 @@ prices, every model used in the run) and the token split (input, cache writes, c
 Defaults: executor qwen4-35b-a3b-gsq-rco-iq3_xxs on the Strata server at http://127.0.0.1:8080/v1. Before the first
 attempt of a campaign with the tandem arm, GET <lm-url>/models must list the executor as loaded.
 
-Usage: python run_pair.py --tasks py_discount,py_cron,web_boids,gen_orbital,gen_portal_spec --pairs 3 --tag v4_2
+Usage: python run_pair.py --tasks py_discount,py_cron,web_boids,gen_orbital,gen_portal_spec --pairs 3 --tag strata_qwen4
        [--effort <level>] [--context <tokens>] [--arms direct,tandem]
 """
 from __future__ import annotations

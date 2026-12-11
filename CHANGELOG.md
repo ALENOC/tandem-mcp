@@ -18,6 +18,7 @@
 ### Tests and benchmarks
 - New `tests/test_strata.py`, `tests/test_agent_fixes.py` and `tests/test_sandbox_web_fixes.py`, all run by CI. CI now also runs `test_compaction`, `test_e2e_receipt`, `test_host_runner`, `test_not_evaluated`, `test_compact_receipt`, `test_web_check` and `test_router`, which passed but were not run.
 - The earlier benchmark runs, reports, GIFs and the first benchmark suite are removed. `benchmarks/opus/run_pair.py` now defaults to Strata and `qwen4-35b-a3b-gsq-rco-iq3_xxs`, checks before the start that the model is loaded, runs each attempt in a workspace outside the repository, no longer passes the session variables of the shell that launched it to the orchestrator CLI, records infrastructure errors apart, and takes `--context` and `--effort`. The portal task is now `gen_portal_spec`, whose prompt states the control behaviour the evaluator checks.
+- New campaign with Opus 5.5 and `qwen4-35b-a3b-gsq-rco-iq3_xxs` on Strata (report `benchmarks/opus/REEVAL_STRATA.json`, details in `docs/BENCHMARKS.md`): Direct 15/15, Tandem 14/15; Tandem cut total cloud spend by 53% and cloud cost per success by 50% (`$0.144` against `$0.285`), with 71% fewer cloud output tokens. The 5-line fix still costs more with Tandem. The first Tandem pass, superseded after the `ui_test` region fix, gave 14/15 at `$0.149` per success (`REEVAL_STRATA_FIRST_PASS.json`). The architecture PDFs, the README and the benchmark site show the new numbers.
 
 ## 4.2.0
 
