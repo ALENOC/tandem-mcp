@@ -283,8 +283,11 @@ try:
             verify_commands=[ui_cmd],
             constraints=['index.html contains <canvas id="c">'],
         ))
-        ok(isinstance(res_cap, list) and 'ACCEPTED' in res_cap[0].text and 'Visual review note: Still lacks glow' in res_cap[0].text,
-           f'capped visual repairs still accept with note: {res_cap}')
+        ok(isinstance(res_cap, list) and 'ACCEPTED' in res_cap[0].text
+           and 'Visual review: 1 local round of fixes applied.' in res_cap[0].text,
+           f'capped visual repairs still accept and report the rounds: {res_cap}')
+        ok('Still lacks glow' not in res_cap[0].text,
+           f'the receipt does not repeat a critique the executor already acted on: {res_cap[0].text}')
         ok(vlm_always_fail[0] == 1, f'TANDEM_MAX_VISUAL_REPAIRS=1 runs at most 1 VLM repair, got {vlm_always_fail[0]}')
 
         # 9. 4.4.0: default rounds, critique prompt, repair wording, reply budget
@@ -312,7 +315,7 @@ try:
                 text = seen[0][0][1]['content'][0]['text']
                 ok('Finish:' in text and 'keep every contract constraint exactly' in text,
                    f'review prompt asks for finish and constraints (reference={bool(ref)})')
-                ok(seen[0][1].get('max_tokens') == 2048, f'review call passes max_tokens=2048: {seen[0][1]}')
+                ok(seen[0][1].get('max_tokens') == 4096, f'review call passes max_tokens=4096: {seen[0][1]}')
         finally:
             engine.chat_json = orig_cj
         fr = visual_review.format_repair({'summary': 's', 'issues': ['i'], 'fixes': ['f']}, True)

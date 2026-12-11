@@ -256,6 +256,14 @@ async function run(wsDir, chromePath, spec) {
       if (!(x1 > x0) || !(y1 > y0)) throw bad();
       return [x0, y0, x1, y1];
     };
+    // A click point [x, y]: fractions 0-1 or pixels of the view, kept inside it.
+    const clickPoint = (point) => {
+      const bad = () => new Error(`click point must be [x, y] as fractions 0-1 or pixels of the ${W}x${H} view`);
+      if (!Array.isArray(point) || point.length !== 2 || !point.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0)) throw bad();
+      let [x, y] = point;
+      if (x <= 1 && y <= 1) { x *= W; y *= H; }
+      return [Math.round(Math.min(W - 1, x)), Math.round(Math.min(H - 1, y))];
+    };
     // What the user sees, downsampled to 160 px wide RGB, optionally cut to a region.
     const grab = async (rawRegion) => {
       const region = normRegion(rawRegion);
@@ -331,6 +339,16 @@ async function run(wsDir, chromePath, spec) {
       try {
         if ('wait' in step) {
           await sleep(Number(step.wait)); rec.ok = true;
+        } else if ('click' in step && Array.isArray(step.click)) {
+          // a point of the view, e.g. on a canvas: real mouse events, so pointer and mouse listeners fire
+          const [x, y] = clickPoint(step.click);
+          await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+          await call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+          await call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+          const hit = await evaluate(`(() => { const el = document.elementFromPoint(${x}, ${y});
+            return el ? el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') : 'nothing'; })()`);
+          rec.ok = true; rec.detail = `clicked at ${x},${y} on ${hit}`;
+          await sleep(Number(step.after_ms ?? 50));
         } else if ('click' in step) {
           const found = await evaluate(`(() => { const el = ${findExpr(step.click)}; if (!el) return false; el.click(); return true; })()`);
           rec.ok = found === true; rec.detail = rec.ok ? 'clicked' : `no element for ${step.click}`;

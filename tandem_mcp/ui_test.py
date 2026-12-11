@@ -5,6 +5,8 @@ scenario against the page itself. The scenario lives inside the contract, so the
 read it as a file to edit nor weaken it. Steps (one action each):
 
     {"click": "#btnPause"}            CSS selector, or "text:<regex>" for a control by its label
+    {"click": [640, 400]}             a point of the view (fractions 0-1 or pixels), e.g. on a canvas:
+                                      real mouse events, so pointerdown and click listeners fire
     {"input": "#speed", "value": "3"} set a value and fire input/change
     {"key": "Space"}                  press a key
     {"wait": 500}                     milliseconds
@@ -40,6 +42,13 @@ _STEP_KEYS = {'click', 'input', 'key', 'wait', 'expect', 'exists', 'text', 'js',
 _ASSERT_KEYS = {'expect', 'exists', 'text', 'js', 'color', 'differs'}
 
 
+def _click_target(target) -> bool:
+    if isinstance(target, str):
+        return bool(target.strip())
+    return (isinstance(target, list) and len(target) == 2
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e5 for v in target))
+
+
 def is_ui_test(command: str) -> bool:
     return str(command or '').strip().startswith(PREFIX)
 
@@ -70,6 +79,9 @@ def parse(command: str) -> dict:
                     if isinstance(named, str) else '')
             raise ValueError(f'tandem:ui_test step {step!r} has no known action '
                              f'({", ".join(sorted(_STEP_KEYS))}){hint}')
+        if 'click' in step and not _click_target(step['click']):
+            raise ValueError(f'tandem:ui_test click {step["click"]!r} must be a CSS selector, "text:<regex>", '
+                             'or a point [x, y] as fractions 0-1 or pixels of the view')
     if not any(set(s) & _ASSERT_KEYS for s in spec['steps']):
         raise ValueError('tandem:ui_test must assert something (expect, exists, text, js or color), not only act')
     return spec

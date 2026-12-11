@@ -148,4 +148,45 @@ r = subprocess.run([sys.executable, '-c', 'from tandem_mcp import store; print(s
                    cwd=ROOT, env=env, capture_output=True, text=True)
 ok(r.returncode == 0 and r.stdout.split() == ['200', '14'], f'env fallback: {r.stdout} {r.stderr[-200:]}')
 
+# Strata refuses a structured reply cut off by the budget with a 502: ask again with a larger budget,
+# not again with the same one
+from types import SimpleNamespace  # noqa: E402
+
+
+class Refused(Exception):
+    status_code = 502
+
+
+seen = []
+
+
+def cut_then_ok(model, messages, max_tokens, temperature, tools=None, schema=None, timeout=None):
+    seen.append(max_tokens)
+    if len(seen) == 1:
+        raise Refused('Error code: 502 - structured output was incomplete (finish_reason=length); '
+                      'increase the output budget')
+    msg = SimpleNamespace(content='{"passed": true}', tool_calls=None, reasoning_content=None)
+    return SimpleNamespace(choices=[SimpleNamespace(message=msg, finish_reason='stop')],
+                           usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5, completion_tokens_details=None))
+
+
+real_create = engine._create
+engine._create = cut_then_ok
+try:
+    reply, used = engine.chat([{'role': 'user', 'content': 'x'}], tool='visual_review', model=MODEL, max_tokens=4096)
+    ok(reply.content == '{"passed": true}' and seen == [4096, 12288],
+       f'a 502 for a reply cut off by the budget is asked again once with a larger budget: {seen}')
+    seen.clear()
+    engine._create = lambda *a, **k: (seen.append(a[2]), (_ for _ in ()).throw(
+        Refused('structured output was incomplete (finish_reason=length)')))[1]
+    try:
+        engine.chat([{'role': 'user', 'content': 'x'}], tool='visual_review', model=MODEL, max_tokens=4096)
+        ok(False, 'a reply cut off twice raises')
+    except engine.ExecutorError:
+        ok(seen == [4096, 12288], f'a reply cut off twice stops after the larger budget, no blind retries: {seen}')
+finally:
+    engine._create = real_create
+ok(engine._larger_budget(2048, 2048) == 6144 and engine._larger_budget(4096, 4096, budget_cap=5000) == 5000,
+   'the larger budget grows threefold within the cap')
+
 print(f'{checks} checks, 0 failures')

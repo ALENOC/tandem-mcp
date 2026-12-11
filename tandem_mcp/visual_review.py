@@ -267,7 +267,7 @@ def review(
             REVIEW_SCHEMA,
             tool='visual_review',
             model=use_model,
-            max_tokens=2048,
+            max_tokens=4096,
             temperature=0.1,
             timeout=timeout,
         )

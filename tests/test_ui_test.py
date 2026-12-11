@@ -35,6 +35,12 @@ ok('no known action' in msg and '{"wait": 500}' in msg, f'action-keyed step refu
 ok('assert something' in refused(lambda: ui_test.parse('tandem:ui_test {"steps":[{"click":"#a"}]}')),
    'action-only scenario refused')
 
+ok(ui_test.parse('tandem:ui_test {"steps":[{"click":[640,400]},{"click":[0.5,0.5]},{"js":"1"}]}')['steps'][0]['click'] == [640, 400],
+   'a click point in pixels or fractions is accepted')
+for bad in ('[1]', '[1, -2]', '5', '[true, 1]', '""'):
+    ok('must be a CSS selector' in refused(lambda: ui_test.parse('tandem:ui_test {"steps":[{"click":%s},{"js":"1"}]}' % bad)),
+       f'a malformed click target {bad} is refused when the contract is written')
+
 # strict contract: a page checked only by syntax is refused, a ui_test is accepted
 goal = 'Build index.html with a canvas #c animation, a Pause button #pause and a Reset button #reset'
 cons = ['index.html has <canvas id="c"> filling the viewport']
@@ -95,6 +101,16 @@ ok(rc == 1 and 'near #ffffff' in out, f'overexposed page fails the color step: {
 
 rc, out = run_page(PAGE.replace('RESET', 'running = true; undefinedFn();'))
 ok(rc == 1 and 'js error' in out, f'JS error fails the test: {rc} {out}')
+
+# a click on a point of a canvas fires real pointer and click events there
+CLICK = PAGE.replace('RESET', 'running = true;').replace('</script>', """window.app = { hits: [] };
+c.addEventListener('pointerdown', (e) => app.hits.push(['down', e.clientX, e.clientY]));
+c.addEventListener('click', (e) => app.hits.push(['click', e.clientX, e.clientY]));</script>""")
+rc, out = run_page(CLICK, 'tandem:ui_test {"steps":[{"click":[200,150]},{"click":[0.1,0.25]},'
+                          '{"js":"JSON.stringify(app.hits) === JSON.stringify([[\\"down\\",200,150],[\\"click\\",200,150],[\\"down\\",128,200],[\\"click\\",128,200]])"}]}')
+ok(rc == 0 and 'passed 3 steps' in out, f'a click point reaches the canvas with real events: {rc} {out}')
+rc, out = run_page(CLICK, 'tandem:ui_test {"steps":[{"click":[900,700]},{"js":"app.hits.length > 0"}]}')
+ok(rc == 1 and 'BAD step 2' in out, f'a click outside the canvas does not count as a canvas click: {rc} {out}')
 
 ws = Path(tempfile.mkdtemp(prefix='tandem_uitest_empty_'))
 rc, out = ui_test.run(SCENARIO, ws)

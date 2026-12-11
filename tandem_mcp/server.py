@@ -1312,9 +1312,10 @@ def _auto_receipt(job):
         if vr.get('status') == 'passed':
             note += ' Visual review: passed locally.'
         elif vr.get('status') == 'failed':
-            detail = (vr.get('summary') or '; '.join(vr.get('issues') or []))[:160]
-            if detail:
-                note += f' Visual review note: {detail}'
+            # every failed review went back to the executor, which changed the page after it: its text describes
+            # an older page and would send the orchestrator after fixed defects, so only the rounds are reported
+            rounds = int(data.get('visual_strikes') or 0) or 1
+            note += f' Visual review: {rounds} local round{"s" if rounds != 1 else ""} of fixes applied.'
         if data.get('screenshot') and Path(str(data['screenshot'])).is_file() and visual_review.receipt_screenshot_enabled():
             note += ' Screenshot attached.'
         return sandbox.redact_secrets(
@@ -1456,7 +1457,7 @@ _AUTO_TOOLS = {
     'delegate': (auto_delegate_tool, 'Local model writes the code and repairs it until every check passes; blocks until '
                                 'done. write_globs: files it may write. verify_commands: checks that fail until done; '
                                 'for a web page tandem:ui_test {"steps":[...]} run in Chromium: click (selector or '
-                                '"text:<regex>"), input+value, key, wait, expect moving|static (+region [x0,y0,x1,y1] as fractions 0-1 or pixels of the 1280x800 view), '
+                                '"text:<regex>" or a point [x, y]), input+value, key, wait, expect moving|static (+region [x0,y0,x1,y1] as fractions 0-1 or pixels of the 1280x800 view), '
                                 'snapshot (name), differs (name, min share), exists, text+match, js, color+min|max. '
                                 'constraints: one requirement each. allow_run: regexes of commands it may run. '
                                 'reference_image: optional path to a target visual mockup image (PNG/JPEG/WebP/GIF) '

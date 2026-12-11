@@ -64,7 +64,7 @@ A verify command of the form `tandem:ui_test {json}` is not run in the shell: Ta
 
 | Step | Meaning |
 | --- | --- |
-| `click` | CSS selector, or `text:<regex>` for a visible control by its label |
+| `click` | CSS selector, `text:<regex>` for a visible control by its label, or a point `[x, y]` of the view (fractions 0-1 or pixels), e.g. on a canvas: real mouse events, so `pointerdown` and `click` listeners fire |
 | `input` + `value` | set a value and fire `input` and `change` |
 | `key` | press a key (`Space`, `ArrowLeft`, ...) |
 | `wait` | milliseconds |
