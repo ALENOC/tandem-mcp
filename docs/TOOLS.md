@@ -68,12 +68,12 @@ A verify command of the form `tandem:ui_test {json}` is not run in the shell: Ta
 | `input` + `value` | set a value and fire `input` and `change` |
 | `key` | press a key (`Space`, `ArrowLeft`, ...) |
 | `wait` | milliseconds |
-| `expect` | `moving` or `static`: the canvas (or the whole view) changes or not over 0.8 s; `region` limits it to part of the view |
+| `expect` | `moving` or `static`: the canvas (or the whole view) changes or not over 0.8 s; `region` `[x0, y0, x1, y1]` (fractions 0-1 or pixels of the 1280x800 view) limits it to part of the view |
 | `exists` | an element is present |
 | `text` + `match` | visible text matches a regex |
 | `js` | a JavaScript expression is truthy |
-| `color` + `min`/`max` | share of screenshot pixels near a color (`tol` 48, optional `region` `[x0, y0, x1, y1]` as fractions) |
-| `snapshot` | remember the view under a name (optional `region`) |
+| `color` + `min`/`max` | share of screenshot pixels near a color (`tol` 48, optional `region` `[x0, y0, x1, y1]`, fractions 0-1 or pixels of the 1280x800 view) |
+| `snapshot` | remember the view under a name (optional `region`, same units) |
 | `differs` + `min`/`max` | share of pixels changed since the named snapshot (`tol` 30): checks that an action has a visible effect |
 
 Top-level keys: `entry` (default `index.html`), `wait_ms` (default `1000`), `viewport` `[w, h]`, `allow_errors`. JavaScript errors fail the test unless `allow_errors` is `true`. A scenario must assert something, not only act. A failed step is reported to the executor with its observed value, so it is repaired locally at no cloud cost.

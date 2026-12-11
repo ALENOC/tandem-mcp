@@ -1455,7 +1455,7 @@ _AUTO_TOOLS = {
     'delegate': (auto_delegate_tool, 'Local model writes the code and repairs it until every check passes; blocks until '
                                 'done. write_globs: files it may write. verify_commands: checks that fail until done; '
                                 'for a web page tandem:ui_test {"steps":[...]} run in Chromium: click (selector or '
-                                '"text:<regex>"), input+value, key, wait, expect moving|static (+region [x0,y0,x1,y1]), '
+                                '"text:<regex>"), input+value, key, wait, expect moving|static (+region [x0,y0,x1,y1] as fractions 0-1 or pixels of the 1280x800 view), '
                                 'snapshot (name), differs (name, min share), exists, text+match, js, color+min|max. '
                                 'constraints: one requirement each. allow_run: regexes of commands it may run. '
                                 'reference_image: optional path to a target visual mockup image (PNG/JPEG/WebP/GIF) '

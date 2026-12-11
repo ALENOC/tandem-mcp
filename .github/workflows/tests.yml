@@ -63,3 +63,7 @@ jobs:
           python tests/test_compact_receipt.py
           python tests/test_web_check.py
           python tests/test_router.py
+      - name: Local loop, sandbox and web check fixes (no model)
+        run: |
+          python tests/test_agent_fixes.py
+          python tests/test_sandbox_web_fixes.py

@@ -9,13 +9,15 @@ read it as a file to edit nor weaken it. Steps (one action each):
     {"key": "Space"}                  press a key
     {"wait": 500}                     milliseconds
     {"expect": "moving"|"static"}     canvas (or the whole view) changes or not over 0.8 s; "region": [x0,y0,x1,y1]
-                                      limits it to part of the view (fractions), e.g. to ignore twinkling stars
+                                      limits it to part of the view (fractions 0-1 or pixels of the 1280x800
+                                      view), e.g. to ignore twinkling stars
     {"snapshot": "before"}            remember the view (optional region)
     {"differs": "before", "min": 0.05} share of pixels changed since the snapshot (tol 30, optional max)
     {"exists": "#c"}                  element present
     {"text": "#fps", "match": "^\\d+"} visible text matches a regex
     {"js": "window.state.t > 0"}      expression is truthy
-    {"color": "#0b1020", "min": 0.3}  fraction of pixels near a color (tol 48, optional region [x0,y0,x1,y1])
+    {"color": "#0b1020", "min": 0.3}  fraction of pixels near a color (tol 48, optional region [x0,y0,x1,y1],
+                                      fractions 0-1 or pixels of the 1280x800 view)
 
 Top-level keys: entry (default index.html), wait_ms (default 1000), viewport [w, h], allow_errors.
 Steps run back to back: click, input and key wait 50 ms after acting (after_ms changes it), so state can be

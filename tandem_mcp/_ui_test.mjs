@@ -241,18 +241,34 @@ async function run(wsDir, chromePath, spec) {
       for (let i = 0; i < shot.data.length; i += 7) h = (h * 33 + shot.data.charCodeAt(i)) >>> 0;
       return h;
     };
-    // What the user sees, downsampled to 160 px wide RGB, optionally cut to a region given as fractions.
-    const grab = async (region) => {
+    // Region as [x0,y0,x1,y1]: fractions 0-1, or pixels of the emulated W x H view. Returns fractions or null (no region).
+    const normRegion = (region) => {
+      if (region === undefined || region === null) return null;
+      const bad = () => new Error(`region must be [x0,y0,x1,y1] as fractions 0-1 or pixels of the ${W}x${H} view`);
+      if (!Array.isArray(region) || region.length !== 4) throw bad();
+      if (!region.every((v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v)))) throw bad();
+      let [x0, y0, x1, y1] = region.map(Number);
+      if (![x0, y0, x1, y1].every((v) => v >= 0 && v <= 1)) { x0 /= W; x1 /= W; y0 /= H; y1 /= H; }
+      const cl = (v) => Math.min(1, Math.max(0, v));
+      [x0, y0, x1, y1] = [cl(x0), cl(y0), cl(x1), cl(y1)];
+      if (x0 > x1) [x0, x1] = [x1, x0];
+      if (y0 > y1) [y0, y1] = [y1, y0];
+      if (!(x1 > x0) || !(y1 > y0)) throw bad();
+      return [x0, y0, x1, y1];
+    };
+    // What the user sees, downsampled to 160 px wide RGB, optionally cut to a region.
+    const grab = async (rawRegion) => {
+      const region = normRegion(rawRegion);
       const shot = await call('Page.captureScreenshot', { format: 'png' });
-      const [x0, y0, x1, y1] = Array.isArray(region) ? region : [0, 0, 1, 1];
+      const [x0, y0, x1, y1] = region || [0, 0, 1, 1];
       return evaluate(`new Promise((resolve) => {
         const img = new Image();
         img.onload = () => {
           const w = 160, h = Math.max(1, Math.round(160 * img.height / img.width));
           const c = document.createElement('canvas'); c.width = w; c.height = h;
           const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
-          const sx = Math.floor(${x0} * w), sy = Math.floor(${y0} * h);
-          const sw = Math.max(1, Math.floor((${x1} - ${x0}) * w)), sh = Math.max(1, Math.floor((${y1} - ${y0}) * h));
+          const sx = Math.min(w - 1, Math.floor(${x0} * w)), sy = Math.min(h - 1, Math.floor(${y0} * h));
+          const sw = Math.min(w - sx, Math.max(1, Math.floor((${x1} - ${x0}) * w))), sh = Math.min(h - sy, Math.max(1, Math.floor((${y1} - ${y0}) * h)));
           const d = ctx.getImageData(sx, sy, sw, sh).data; const out = [];
           for (let i = 0; i < d.length; i += 4) out.push(d[i], d[i + 1], d[i + 2]);
           resolve(out);
@@ -268,8 +284,9 @@ async function run(wsDir, chromePath, spec) {
       }
       return diff / (a.length / 3);
     };
-    const motion = async (region) => {
-      if (Array.isArray(region)) {
+    const motion = async (rawRegion) => {
+      const region = normRegion(rawRegion);
+      if (region) {
         const a = await grab(region); await sleep(400);
         const b = await grab(region); await sleep(400);
         const c = await grab(region);
@@ -284,18 +301,19 @@ async function run(wsDir, chromePath, spec) {
     };
     const snapshots = {};
     // Fraction of pixels close to a color, measured on what the user sees (a screenshot).
-    const colorFraction = async (hex, tol, region) => {
+    const colorFraction = async (hex, tol, rawRegion) => {
+      const region = normRegion(rawRegion);
       const shot = await call('Page.captureScreenshot', { format: 'png' });
       const [r0, g0, b0] = hexToRgb(hex);
-      const [x0, y0, x1, y1] = Array.isArray(region) ? region : [0, 0, 1, 1];
+      const [x0, y0, x1, y1] = region || [0, 0, 1, 1];
       return evaluate(`new Promise((resolve) => {
         const img = new Image();
         img.onload = () => {
           const w = 200, h = Math.max(1, Math.round(200 * img.height / img.width));
           const c = document.createElement('canvas'); c.width = w; c.height = h;
           const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
-          const sx = Math.floor(${x0} * w), sy = Math.floor(${y0} * h);
-          const sw = Math.max(1, Math.floor((${x1} - ${x0}) * w)), sh = Math.max(1, Math.floor((${y1} - ${y0}) * h));
+          const sx = Math.min(w - 1, Math.floor(${x0} * w)), sy = Math.min(h - 1, Math.floor(${y0} * h));
+          const sw = Math.min(w - sx, Math.max(1, Math.floor((${x1} - ${x0}) * w))), sh = Math.min(h - sy, Math.max(1, Math.floor((${y1} - ${y0}) * h)));
           const d = ctx.getImageData(sx, sy, sw, sh).data; let hit = 0, n = 0;
           for (let i = 0; i < d.length; i += 4) {
             n++;

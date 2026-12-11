@@ -112,6 +112,19 @@ rc, out = run_page(FX, 'tandem:ui_test {"viewport":[400,360],"steps":[{"expect":
                        '{"expect":"static","region":[0,0.56,1,0.82]}]}')
 ok(rc == 0, f'motion is judged per region: {rc} {out}')
 
+# region in pixels of the 1280x800 view, fractions, and malformed regions
+BIG = PAGE.replace('RESET', 'running = true;').replace('fillRect((t * 5) % 380, 100, 20, 20)', 'fillRect((t * 5) % 300, 0, 100, 300)')
+rc, out = run_page(BIG, 'tandem:ui_test {"steps":[{"expect":"moving","region":[0,0,1280,800]},'
+                   '{"expect":"moving","region":[0.0,0.1,0.9,0.9]},{"color":"#0b1020","min":0.1,"region":[0,0,1280,800]}]}')
+ok(rc == 0, f'pixel and fractional regions on a moving canvas: {rc} {out}')
+rc, out = run_page(PAGE.replace('RESET', 'running = true;').replace('requestAnimationFrame(frame);', ''),
+                   'tandem:ui_test {"steps":[{"expect":"static","region":[0,0,1280,800]},{"expect":"static","region":[0,0,1,1]}]}')
+ok(rc == 0, f'pixel region on a static page reads static: {rc} {out}')
+for bad in ('[0,0,"a",1]', '[0,0,0,0]', '[0,0,1]', '[100,100,100,300]'):
+    rc, out = run_page(PAGE.replace('RESET', 'running = true;'), 'tandem:ui_test {"steps":[{"expect":"moving","region":%s}]}' % bad)
+    ok(rc == 1 and 'region must be [x0,y0,x1,y1] as fractions 0-1 or pixels of the 1280x800 view' in out
+       and 'js error' not in out, f'malformed region {bad} fails clearly: {rc} {out}')
+
 # repair loop: the executor sees the failing step, fixes it, and the job verifies
 from tests.test_host_runner import SlowFake  # noqa: E402
 from tandem_mcp import agent, engine, sandbox, store  # noqa: E402
