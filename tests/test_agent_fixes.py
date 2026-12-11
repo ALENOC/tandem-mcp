@@ -239,6 +239,133 @@ def t13_honest_checks():
        'orchestrator guide asks for numeric comparisons and stays short')
 
 
+def t14_failed_polish_keeps_accepted():
+    root = tmp()
+    (root / 'index.html').write_text('orig\n')
+    task = mk(root, write_globs=['*.html', '*.js'])
+    task.call('write_file', {'path': 'index.html', 'content': 'accepted\n'})
+    task._save('verified', 'done', [{'command': 'check', 'exit': 0}])
+    data = store.read_job(task.job)
+    data['accepted'] = True
+    store.write_job(task.job, data)
+    agent._keep_accepted(task.job, store.read_job(task.job), task.folder)
+    # the polish round rewrites the page, adds a file and ends without passing its checks
+    task.call('write_file', {'path': 'index.html', 'content': 'broken polish\n'})
+    task.call('write_file', {'path': 'extra.js', 'content': 'x\n'})
+    task._save('checks_failed', 'polish broke a check', [{'command': 'check', 'exit': 1}])
+    state = agent._restore_accepted(task, 'checks_failed')
+    data = store.read_job(task.job)
+    ok(state == 'verified' and data['state'] == 'verified' and data.get('accepted') is True,
+       f'a failed polish leaves the job accepted, got {state} {data.get("state")}')
+    ok((root / 'index.html').read_text() == 'accepted\n' and not (root / 'extra.js').exists(),
+       'the accepted files are put back and files the polish created are removed')
+    ok(data.get('polish_failed') == 'checks_failed', 'the receipt can say the polish failed')
+    ok(not (task.folder / 'accepted_base').exists(), 'the saved copy is cleaned up')
+    from tandem_mcp import server
+    receipt = server._auto_receipt(task.job)
+    ok('ACCEPTED' in receipt and 'put back' in receipt, f'receipt reports the kept version: {receipt}')
+    agent.rollback(task.job)
+    ok((root / 'index.html').read_text() == 'orig\n', 'job_rollback still undoes the whole job')
+
+
+def t15_passed_polish_keeps_new_version():
+    root = tmp()
+    (root / 'a.txt').write_text('orig\n')
+    task = mk(root, write_globs=['*.txt'])
+    task.call('write_file', {'path': 'a.txt', 'content': 'accepted\n'})
+    task._save('verified', 'done', [])
+    data = store.read_job(task.job)
+    data['accepted'] = True
+    store.write_job(task.job, data)
+    agent._keep_accepted(task.job, store.read_job(task.job), task.folder)
+    task.call('write_file', {'path': 'a.txt', 'content': 'polished\n'})
+    task._save('verified', 'done', [])
+    ok(agent._restore_accepted(task, 'verified') == 'verified', 'a passed polish stays verified')
+    ok((root / 'a.txt').read_text() == 'polished\n' and not (task.folder / 'accepted_base').exists(),
+       'a passed polish keeps the new version')
+
+
+PNG = (b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde'
+       b'\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0\x00\x00\x03\x01\x01\x00\xc9\xfe\x92\xef\x00\x00\x00\x00IEND\xaeB`\x82')
+
+
+def t16_preview_images():
+    from tandem_mcp import visual_review
+    for bad in (['/abs.png'], ['../x.png'], ['model.scad'], ['a.png', 'b.png', 'c.png', 'd.png']):
+        try:
+            visual_review.clean_preview_paths(bad)
+            ok(False, f'{bad} should be refused')
+        except ValueError:
+            ok(True, 'bad preview path refused')
+    root = tmp()
+    (root / 'old.png').write_bytes(PNG)
+    os.utime(root / 'old.png', (time.time() - 3600, time.time() - 3600))
+    render = f"{PY} -c \"open('render.png','wb').write(bytes.fromhex('{PNG.hex()}'))\""
+    task = mk(root, allow_run=['.*'], verify=[render])
+    task.preview_images = visual_review.clean_preview_paths(['render.png', 'old.png', 'none.png'])
+    task.run_checks('verify')
+    ok(len(task.previews) == 1 and Path(task.previews[0]).read_bytes() == PNG
+       and Path(task.previews[0]).parent == task.folder, f'the fresh render is copied into the job folder: {task.previews}')
+    ok('old.png' in task.preview_note and 'none.png' in task.preview_note,
+       f'a stale or missing render is named, never judged: {task.preview_note}')
+    task._save('verified', 'done', [{'command': render, 'exit': 0}])
+    from tandem_mcp import server
+    res = server._with_screenshot(task.job, server._auto_receipt(task.job))
+    ok(isinstance(res, list) and len(res) == 2 and getattr(res[1], 'mimeType', getattr(res[1], 'mime_type', '')) == 'image/png',
+       f'the receipt attaches the rendered preview: {res}')
+    ok('1 rendered preview attached' in res[0].text and 'job_continue once' in res[0].text and 'old.png' in res[0].text,
+       f'the receipt invites one polish hint and names the stale render: {res[0].text}')
+
+
+def t17_failed_polish_restores_image():
+    root = tmp()
+    task = mk(root, write_globs=['*.txt'])
+    task.call('write_file', {'path': 'a.txt', 'content': 'accepted\n'})
+    shot = task.folder / 'preview_1.png'
+    shot.write_bytes(PNG)
+    task.previews = [str(shot)]
+    task._save('verified', 'done', [])
+    data = store.read_job(task.job)
+    data['accepted'] = True
+    store.write_job(task.job, data)
+    agent._keep_accepted(task.job, store.read_job(task.job), task.folder)
+    shot.write_bytes(b'broken render')
+    task._save('checks_failed', 'polish broke it', [])
+    agent._restore_accepted(task, 'checks_failed')
+    ok(shot.read_bytes() == PNG, 'after a failed polish the receipt shows the accepted render, not the broken one')
+
+
+def t18_review_previews_prompt():
+    from tandem_mcp import visual_review
+    root = tmp()
+    imgs = []
+    for n in ('front.png', 'side.png'):
+        (root / n).write_bytes(PNG)
+        imgs.append(str(root / n))
+    seen = {}
+
+    def fake_chat_json(messages, schema, **kw):
+        parts = messages[1]['content']
+        seen['text'] = parts[0]['text']
+        seen['images'] = sum(1 for x in parts if x.get('type') == 'image_url')
+        return {'passed': False, 'summary': 's', 'issues': ['the lid floats above the box'],
+                'fixes': ['lower the lid by 2 mm']}, {'prompt': 10, 'completion': 5}
+    real = visual_review.engine.chat_json
+    visual_review.engine.chat_json = fake_chat_json
+    try:
+        vr = visual_review.review_previews(imgs, 'a box with a lid', ['lid 2 mm thick'], model='vlm')
+    finally:
+        visual_review.engine.chat_json = real
+    ok(seen['images'] == 2 and 'Image 1, Image 2' in seen['text'] and '3D model' in seen['text']
+       and 'front-end' not in seen['text'] and '1280x800' not in seen['text'],
+       f'generic prompt with every render: {seen}')
+    ok(vr['status'] == 'failed' and vr['fixes'] == ['lower the lid by 2 mm'], f'review result: {vr}')
+    msg = visual_review.format_repair(vr, False, web=False)
+    ok('rendered preview images' in msg and 'FPS' not in msg, f'non-web repair message: {msg}')
+    ok('1280x800' in visual_review.format_repair(vr, False) and 'FPS' in visual_review.format_repair(vr, False),
+       'web repair message unchanged')
+
+
 for fn in [v for k, v in sorted(globals().items()) if k.startswith('t') and k[1:2].isdigit() and callable(v)]:
     try:
         fn()

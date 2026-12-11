@@ -689,7 +689,7 @@ def _compact_messages_view(messages, keep_recent=2, only=None):
 class Task:
     def __init__(self, job, folder, goal, workspace, verify, max_steps=30, max_repairs=2, model='', context='',
                  baseline=True, max_seconds=0, checks_network=False, unjailed_checks=False, constraints=None,
-                 require_proof=False, reference_image=''):
+                 require_proof=False, reference_image='', preview_images=None):
         self.require_proof = bool(require_proof)
         self.job, self.folder, self.goal, self.ws = job, folder, goal, workspace
         self.verify, self.max_steps, self.max_repairs, self.model = list(verify), max_steps, max_repairs, model
@@ -698,6 +698,9 @@ class Task:
         self.constraints = [str(c).strip() for c in (constraints or []) if str(c).strip()]
         self.web_check_spec = web_check.spec_for(self.goal, getattr(self.ws, 'write_globs', []), self.constraints)
         self.reference_image = visual_review.prepare_reference(reference_image, folder) if reference_image else ''
+        self.preview_images = visual_review.clean_preview_paths(preview_images)
+        self.previews = []                 # copies, in the job folder, of the images the checks rendered this round
+        self.preview_note = ''
         self.screenshot = ''               # live 1280x800 screenshot saved by web_check inside the job folder
         self.visual_strikes = 0            # local visual review rounds sent back to the executor
         self.visual_review = None          # last local VLM visual review verdict
@@ -1233,6 +1236,7 @@ class Task:
 
     def run_checks(self, phase='verify', full_timeout=False):
         results = []
+        checks_started = time.time() - 1.0   # renders older than this round are stale
         run_ctx = self.ws.run_lock if self.ws.run_lock is not None else contextlib.nullcontext()
         use_jail = (not self.unjailed_checks) and sandbox.jail_available()
         with run_ctx:                      # in a batch, never while a command of another task runs
@@ -1365,6 +1369,9 @@ class Task:
                     'result': wout.strip()[:300],
                 })
                 store.write_json(self.folder / 'log.json', self.log)
+            if phase != 'baseline' and self.preview_images:
+                self.previews, self.preview_note = visual_review.collect_previews(
+                    self.ws.root, self.preview_images, self.folder, checks_started)
             if self.verify:
                 # snapshots, coverage data and the like that a check wrote among its own files are
                 # the doing of the check: taken away now, not blamed on the executor at the next finish
@@ -2094,16 +2101,24 @@ class Task:
                     continue
                 self.slow = [[c['command'], c['seconds']] for c in slow]
                 # Local VLM visual review on captured web screenshot (0 cloud tokens, stateless so main KV cache stays intact).
-                if (self.screenshot and Path(self.screenshot).is_file() and visual_review.enabled()
+                shots = ([self.screenshot] if self.screenshot and Path(self.screenshot).is_file()
+                         else [p for p in self.previews if Path(p).is_file()])
+                if (shots and visual_review.enabled()
                         and not late and self.steps + 3 <= limit and self.repairs < self.max_repairs):
                     max_vr = visual_review.max_repairs()
                     vmodel = visual_review.select_vision_model(self.used)
                     if vmodel and self.visual_strikes < max_vr:
                         vr_timeout = 240.0 if rem is None else max(10.0, min(240.0, rem))
-                        vr = visual_review.review(
-                            self.screenshot, self.goal, self.constraints,
-                            reference_path=self.reference_image or None, model=vmodel, timeout=vr_timeout,
-                        )
+                        if self.screenshot and shots == [self.screenshot]:
+                            vr = visual_review.review(
+                                self.screenshot, self.goal, self.constraints,
+                                reference_path=self.reference_image or None, model=vmodel, timeout=vr_timeout,
+                            )
+                        else:
+                            vr = visual_review.review_previews(
+                                shots, self.goal, self.constraints,
+                                reference_path=self.reference_image or None, model=vmodel, timeout=vr_timeout,
+                            )
                         self.tokens += int(vr.get('tokens') or 0)
                         self.visual_review = vr
                         self.log.append({
@@ -2116,7 +2131,8 @@ class Task:
                         if vr.get('status') == 'failed':
                             self.visual_strikes += 1
                             self.repairs += 1
-                            messages.append({'role': 'user', 'content': visual_review.format_repair(vr, bool(self.reference_image))})
+                            messages.append({'role': 'user', 'content': visual_review.format_repair(
+                                vr, bool(self.reference_image), web=bool(self.screenshot and shots == [self.screenshot]))})
                             continue
                 state = 'verified' if checks else 'unverified'
                 break
@@ -2239,6 +2255,7 @@ class Task:
                     perf_strikes=self.perf_strikes, shrinks=self.shrinks, same_failures=self.same,
                     slow_warned=self.slow_warned, slow=self.slow,
                     screenshot=self.screenshot, reference_image=self.reference_image,
+                    preview_images=self.preview_images, previews=self.previews, preview_note=self.preview_note,
                     visual_strikes=self.visual_strikes, visual_review=self.visual_review,
                     backup_status=backup_status, unbacked_files=unbacked_files,
                     syntax=self.syntax, changes=self.changes(),
@@ -2320,6 +2337,8 @@ def _launch(task, body_of, release=None, ws_lease=None):
                     pass
                 task._save('error', f'{type(exc).__name__}: {exc}', [])
                 state = 'error'
+            if (task.folder / 'accepted_base').exists():
+                state = _restore_accepted(task, state)
             diff = task.diff()
             (task.folder / 'changes.diff').write_text(diff)
             store.log('delegate', kind='job', job=task.job, state=state, steps=task.steps, executor_tokens=task.tokens,
@@ -2343,19 +2362,82 @@ def _launch(task, body_of, release=None, ws_lease=None):
 
 def start(goal, workspace, verify, max_steps=30, max_repairs=2, model='', context='', baseline=True, max_seconds=0,
           release=None, checks_network=False, unjailed_checks=False, constraints=None, with_thread=False,
-          require_proof=False, reference_image=''):
+          require_proof=False, reference_image='', preview_images=None):
     ws_lease = store.acquire_workspace_lease(workspace.root, owner_id='delegate') if workspace.claims is None else None
     try:
         job, folder = store.new_job('delegate')
         task = Task(job, folder, goal, workspace, verify, max_steps, max_repairs, model, context, baseline, max_seconds,
                     checks_network=checks_network, unjailed_checks=unjailed_checks, constraints=constraints,
-                    require_proof=require_proof, reference_image=reference_image)
+                    require_proof=require_proof, reference_image=reference_image, preview_images=preview_images)
         task._save('running', '', [])
         thread = _launch(task, task.run, release, ws_lease=ws_lease)
         return (job, thread) if with_thread else job
     except Exception:
         store.release_workspace_lease(ws_lease)
         raise
+
+
+def _keep_accepted(job, data, folder):
+    """Before a hint goes on with an accepted job, save the accepted files and record, so a failed
+    polish round can put the accepted version back instead of turning a pass into a failure."""
+    if data.get('state') != 'verified' or data.get('accepted') is False:
+        return
+    root = Path(data['workspace'])
+    base = folder / 'accepted_base'
+    shutil.rmtree(base, ignore_errors=True)
+    files = {}
+    changed = set(data.get('touched', []))
+    for name in ('journal.json', 'journal_bin.json'):
+        changed |= set(store.read_json(folder / name, {}) or {})
+    for rel in sorted(changed):
+        src = _safe_workspace_path(root, rel)
+        if src is None or src.is_symlink() or (src.exists() and not src.is_file()):
+            continue
+        if src.is_file():
+            dst = base / 'files' / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            files[rel] = True
+        else:
+            files[rel] = False
+    base.mkdir(parents=True, exist_ok=True)
+    shots = [str(x) for x in [data.get('screenshot')] + list(data.get('previews') or []) if x]
+    for shot in shots:
+        if Path(shot).is_file():
+            (base / 'shots').mkdir(parents=True, exist_ok=True)
+            shutil.copy2(shot, base / 'shots' / Path(shot).name)
+    store.write_json(base / 'record.json', {'job': data, 'files': files})
+
+
+def _restore_accepted(task, state):
+    """After a polish round that did not end verified, put back the accepted files and record."""
+    base = task.folder / 'accepted_base'
+    saved = store.read_json(base / 'record.json')
+    if not saved or state == 'verified':
+        shutil.rmtree(base, ignore_errors=True)
+        return state
+    root = task.ws.root
+    files = saved.get('files') or {}
+    now = store.read_job(task.job) or {}
+    for rel in set(now.get('touched', [])) | set(task.journal) | set(task.journal_bin or {}) | set(files):
+        dst = _safe_workspace_path(root, rel)
+        if dst is None:
+            continue
+        if files.get(rel):
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(base / 'files' / rel, dst)
+        elif dst.is_file() or dst.is_symlink():
+            dst.unlink()
+    for kept in (base / 'shots').glob('*') if (base / 'shots').is_dir() else []:
+        shutil.copy2(kept, task.folder / kept.name)   # the receipt must show the accepted output, not the failed polish
+    data = dict(saved['job'])
+    data.update(hints=now.get('hints', data.get('hints', 0)), polish_failed=state,
+                polish_summary=str(now.get('summary') or '')[:300], seconds=now.get('seconds', data.get('seconds')))
+    store.write_job(task.job, data)
+    with contextlib.suppress(Exception):
+        task._record_post_state()  # job_rollback compares against the files as they are now
+    shutil.rmtree(base, ignore_errors=True)
+    return 'verified'
 
 
 def resume(job, hint, extra_steps=15):
@@ -2379,8 +2461,9 @@ def resume(job, hint, extra_steps=15):
                     data.get('model', ''), data.get('context', ''), False, data.get('max_seconds', 0),
                     checks_network=data.get('checks_network', False), unjailed_checks=data.get('unjailed_checks', False),
                     constraints=data.get('constraints'), require_proof=data.get('require_proof', False),
-                    reference_image=data.get('reference_image', ''))
+                    reference_image=data.get('reference_image', ''), preview_images=data.get('preview_images'))
         task.screenshot = str(data.get('screenshot') or '')
+        task.previews = [str(x) for x in data.get('previews') or []]
         task.visual_strikes = int(data.get('visual_strikes') or 0)
         task.visual_review = data.get('visual_review')
         task.journal = store.read_json(folder / 'journal.json', {}) or {}
@@ -2407,6 +2490,9 @@ def resume(job, hint, extra_steps=15):
         task.outputs = [m for m in messages if m['role'] == 'tool' or str(m.get('content', '')).startswith('Result of ')]
         messages.append({'role': 'user', 'content': 'The senior engineer looked at your work and says:\n' + hint.strip() +
                          '\nGo on from where you stopped and call finish when it is done.'})
+        _keep_accepted(job, data, folder)
+        data.pop('polish_failed', None)
+        data.pop('polish_summary', None)
         data.update(state='running', hints=data.get('hints', 0) + 1)
         data.pop('accepted', None)
         data.pop('auto_accepted', None)
@@ -2811,7 +2897,8 @@ def start_batch(tasks, workspace, allow_run, workers=1, max_steps=30, max_repair
                                            unjailed_checks=spec.get('unjailed_checks', unjailed_checks),
                                            constraints=spec.get('constraints'), with_thread=True,
                                            require_proof=require_proof,
-                                           reference_image=spec.get('reference_image') or '')
+                                           reference_image=spec.get('reference_image') or '',
+                                           preview_images=spec.get('preview_images'))
                         running[row['name']] = started
                         row['state'] = state_of[row['name']] = 'running'
                         if ev and ev.is_set():

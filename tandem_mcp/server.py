@@ -122,10 +122,10 @@ AUTONOMOUS_GUIDE = '''Tandem (autonomous): a free local model writes and checks 
   a web page tandem:ui_test (window.app with named fields, js steps, under 20 steps, no time-window asserts,
   numbers compared as numbers, not strings).
 - The local model does only what the contract says: write it in the user's language, keep labels verbatim, and for
-  UI state exact palette, layout, edges and finish (or pass reference_image).
-- delegate blocks until checks pass (max 1 hour); waiting costs you nothing.
-- ACCEPTED is final: answer in 1-2 sentences without reading files or diffs. If an ACCEPTED web receipt attaches a
-  screenshot with clear visual defects, call job_continue(hint) once; never edit files yourself.
+  visuals exact palette, layout and finish (reference_image; preview_images for renders).
+- delegate blocks until checks pass (max 1 hour); waiting is free.
+- ACCEPTED is final: answer in 1-2 sentences without reading files or diffs. If an ACCEPTED receipt attaches
+  images below what you would ship, call job_continue once, at most 3 lines of exact fixes; never edit files.
 - FAILED: job_continue(hint) once, or report a bad check. Never edit blind. Under 30 lines: do it yourself.'''
 
 
@@ -175,14 +175,23 @@ def _with_screenshot(job_id: str, receipt: str) -> str | list[TextContent | Imag
     if not visual_review.receipt_screenshot_enabled():
         return receipt
     data = store.read_job(job_id) or {}
-    shot = str(data.get('screenshot') or '')
-    if not shot or data.get('state') == 'running' or not Path(shot).is_file():
+    if data.get('state') == 'running':
         return receipt
-    try:
-        b64, mime = visual_review.image_b64(shot)
-    except OSError:
-        return receipt
-    return [TextContent(type='text', text=receipt), ImageContent(type='image', data=b64, mimeType=mime)]
+    content: list[TextContent | ImageContent] = [TextContent(type='text', text=receipt)]
+    for shot in _receipt_images(data):
+        try:
+            b64, mime = visual_review.image_b64(shot)
+        except OSError:
+            continue
+        content.append(ImageContent(type='image', data=b64, mimeType=mime))
+    return content if len(content) > 1 else receipt
+
+
+def _receipt_images(data) -> list[str]:
+    """The web screenshot, else the preview images the checks rendered (at most 3), that exist on disk."""
+    web = str(data.get('screenshot') or '')
+    shots = [web] if web else [str(x) for x in data.get('previews') or []][:visual_review.MAX_PREVIEWS]
+    return [s for s in shots if s and Path(s).is_file()]
 
 
 def _caps_line(found):
@@ -672,7 +681,7 @@ def delegate(goal: str, workspace: str, verify_commands: list[str] = [], write_g
              max_repairs: int = 2, wait_seconds: int = 240, model: str = '', baseline: bool = True,
              max_seconds: int = 0, checks_network: bool = False, unjailed_checks: bool = False,
              constraints: list[str] = [], read_globs: list[str] = [],
-             reference_image: str = '') -> str | list[TextContent | ImageContent]:
+             reference_image: str = '', preview_images: list[str] = []) -> str | list[TextContent | ImageContent]:
     """Give the local executor a bounded task in a project and get a receipt.
 
     A web page needs a behavioural acceptance check: tandem:ui_test {"steps": [...]} runs a JSON
@@ -728,7 +737,8 @@ def delegate(goal: str, workspace: str, verify_commands: list[str] = [], write_g
         job = agent.start(goal, ws, list(verify_commands), max(3, min(max_steps, 80)), max(0, min(max_repairs, 5)), model,
                           context, baseline or strict(), max(0, int(max_seconds)),
                           checks_network=checks_network, unjailed_checks=unjailed_checks,
-                          constraints=clean_constraints, require_proof=strict(), reference_image=reference_image)
+                          constraints=clean_constraints, require_proof=strict(), reference_image=reference_image,
+                          preview_images=visual_review.clean_preview_paths(preview_images))
         _wait(job, 0 if host_managed() else wait_seconds)
         out = _host_managed_notice(job, _saved('delegate', 0, _receipt(job)))
         return _with_screenshot(job, out)
@@ -1316,11 +1326,22 @@ def _auto_receipt(job):
             # an older page and would send the orchestrator after fixed defects, so only the rounds are reported
             rounds = int(data.get('visual_strikes') or 0) or 1
             note += f' Visual review: {rounds} local round{"s" if rounds != 1 else ""} of fixes applied.'
-        if data.get('screenshot') and Path(str(data['screenshot'])).is_file() and visual_review.receipt_screenshot_enabled():
-            note += ' Screenshot attached.'
+        if data.get('polish_failed'):
+            note += (f' Your last hint ended {data["polish_failed"]}, so the accepted version was put back;'
+                     ' do not send it again.')
+        n_img = len(_receipt_images(data)) if visual_review.receipt_screenshot_enabled() else 0
+        what = 'Screenshot attached' if data.get('screenshot') else f'{n_img} rendered preview{"s" if n_img != 1 else ""} attached'
+        if data.get('preview_note'):
+            note += f' Preview images {data["preview_note"]}.'
+        if n_img and not data.get('polish_failed') and int(data.get('hints') or 0) == 0:
+            after = (f' {what}: judge it as the output you would ship yourself. If the subject is hard to read,'
+                     ' cluttered or misaligned, or text and values look unfinished, call job_continue once with at most'
+                     ' 3 short lines of exact fixes; if the polish fails, the accepted version is kept. Otherwise you are done.')
+        else:
+            after = ' Nothing else to do.' + (f' {what}.' if n_img else '')
         return sandbox.redact_secrets(
             f'job {job}: ACCEPTED. {len(checks)} checks and {len(data.get("constraints") or [])} constraints verified '
-            f'locally ({data.get("repairs", 0)} local repairs). Changed: {files}. Nothing else to do.{note}')
+            f'locally ({data.get("repairs", 0)} local repairs). Changed: {files}.{note}{after}')
     if state == 'running':
         return f'job {job}: still running after the wait. Call job_status({job!r}) once.'
     lines = [f'job {job}: FAILED ({state}) after {data.get("repairs", 0)} local repairs, {int(data.get("seconds") or 0)} s.']
@@ -1413,21 +1434,23 @@ async def _await_job(job, seconds, ctx):
 
 async def auto_delegate_tool(goal: str, workspace: str, write_globs: list[str], verify_commands: list[str],
                              constraints: list[str] = [], allow_run: list[str] = [], context: str = '',
-                             reference_image: str = '',
+                             reference_image: str = '', preview_images: list[str] = [],
                              ctx: Context | None = None) -> str | list[TextContent | ImageContent]:
     try:
         ws = sandbox.Workspace(workspace, write_globs, allow_run, [])
         clean = _validate_contract(goal, constraints, verify_commands, write_globs)
+        previews = visual_review.clean_preview_paths(preview_images)
         steps, repairs, seconds = _auto_limits()
         job = await anyio.to_thread.run_sync(lambda: agent.start(
             goal, ws, list(verify_commands), steps, repairs, '', context, True, seconds,
-            constraints=clean, require_proof=strict(), reference_image=reference_image))
+            constraints=clean, require_proof=strict(), reference_image=reference_image, preview_images=previews))
         await _await_job(job, seconds, ctx)
         out = _saved('delegate', 0, _auto_receipt(job))
         logged = _log_mcp_boundary('delegate', {'goal': goal, 'workspace': workspace, 'write_globs': write_globs,
                                                 'verify_commands': verify_commands, 'constraints': constraints,
                                                 'allow_run': allow_run, 'context': context,
-                                                'reference_image': reference_image}, out)
+                                                'reference_image': reference_image,
+                                                'preview_images': preview_images}, out)
         return _with_screenshot(job, logged)
     except Exception as exc:
         return _fail(exc)
@@ -1461,7 +1484,11 @@ _AUTO_TOOLS = {
                                 'snapshot (name), differs (name, min share), exists, text+match, js, color+min|max. '
                                 'constraints: one requirement each. allow_run: regexes of commands it may run. '
                                 'reference_image: optional path to a target visual mockup image (PNG/JPEG/WebP/GIF) '
-                                'compared against the rendered 1280x800 screenshot.'),
+                                'compared against the rendered 1280x800 screenshot. '
+                                'preview_images: for any graphic output (3D model, image, chart, interface), up to 3 '
+                                'workspace paths of images a verify command renders (for example xvfb-run openscad -o '
+                                'preview.png model.scad), with views that show every required part; the local model '
+                                'reviews them and they come back with the receipt.'),
     'job_continue': (auto_job_continue_tool, 'Send a FAILED job on locally with a one-line hint; blocks until done.'),
     'job_status': (auto_job_status_tool, 'Wait for a job that was still running and return its verdict.'),
     'job_rollback': (None, 'Undo every change of a job.'),

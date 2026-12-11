@@ -251,10 +251,14 @@ def review(
             'and one concrete code-level change per issue in fixes. At most 4 issues, most important first.'
         )
 
+    return _ask(prompt, ([ref] if has_ref else []) + [shot], use_model, timeout)
+
+
+def _ask(prompt: str, images: list[Path], use_model: str, timeout: float | None) -> dict[str, Any]:
+    """One stateless review call with the images in order; never raises."""
     parts: list[dict[str, Any]] = [{'type': 'text', 'text': prompt}]
-    if has_ref:
-        parts.append({'type': 'image_url', 'image_url': {'url': image_data_url(ref)}})
-    parts.append({'type': 'image_url', 'image_url': {'url': image_data_url(shot)}})
+    for img in images:
+        parts.append({'type': 'image_url', 'image_url': {'url': image_data_url(img)}})
 
     messages = [
         {'role': 'system', 'content': 'Visual QA reviewer. Reply with concise, concrete JSON only.'},
@@ -314,10 +318,11 @@ def review(
     }
 
 
-def format_repair(result: dict[str, Any], has_reference: bool = False) -> str:
+def format_repair(result: dict[str, Any], has_reference: bool = False, web: bool = True) -> str:
     """Format a concise repair prompt for the local coding executor from a failed visual review."""
     head = (
-        'All functional checks pass. A visual review of the live 1280x800 screenshot against the '
+        ('All functional checks pass. A visual review of the live 1280x800 screenshot against the ' if web
+         else 'All functional checks pass. A visual review of the rendered preview images against the ')
         + ('reference image and contract ' if has_reference else 'contract ')
         + 'suggests these fixes and finishing touches:'
     )
@@ -330,7 +335,103 @@ def format_repair(result: dict[str, Any], has_reference: bool = False) -> str:
         lines.append(f'- Fix: {fix}')
     lines.append(
         'Check each item against the code and the contract first. Fix the real defects and apply the finishing '
-        'touches that keep every constraint exactly (texts, ids, sizes, colors, counts, limits) and the 40 FPS '
-        'frame rate; skip any item that is wrong or conflicts with the contract. Then call finish again.'
+        'touches that keep every constraint exactly (texts, ids, sizes, colors, counts, limits)'
+        + (' and the 40 FPS frame rate' if web else '') +
+        '; skip any item that is wrong or conflicts with the contract. Then call finish again.'
     )
     return '\n'.join(lines)
+
+
+MAX_PREVIEWS = 3
+
+
+def clean_preview_paths(paths: Any) -> list[str]:
+    """Validate the workspace-relative image paths a contract asks Tandem to judge (at most 3)."""
+    if not paths:
+        return []
+    if isinstance(paths, str):
+        paths = [paths]
+    out: list[str] = []
+    for raw in paths:
+        rel = str(raw or '').strip()
+        if not rel:
+            continue
+        ext = Path(rel).suffix.lower()
+        if Path(rel).is_absolute() or '..' in Path(rel).parts:
+            raise ValueError(f'preview_images entries are paths inside the workspace, got {rel!r}')
+        if ext not in ALLOWED_EXTS:
+            raise ValueError(f'preview_images must be images ({", ".join(sorted(ALLOWED_EXTS))}), got {rel!r}')
+        if rel not in out:
+            out.append(rel)
+    if len(out) > MAX_PREVIEWS:
+        raise ValueError(f'preview_images takes at most {MAX_PREVIEWS} images, got {len(out)}')
+    return out
+
+
+def collect_previews(root: str | Path, rels: list[str], folder: Path, since: float) -> tuple[list[str], str]:
+    """Copy the preview images the checks rendered in this round into the job folder.
+
+    An image missing, empty, too large or older than the round is left out and named in the note, so a
+    render left over from an earlier round is never judged as the current output."""
+    root = Path(root).resolve()
+    kept: list[str] = []
+    missing: list[str] = []
+    for old in folder.glob('preview_*'):
+        old.unlink(missing_ok=True)
+    for i, rel in enumerate(rels):
+        src = (root / rel)
+        try:
+            ok = (src.resolve().is_relative_to(root) and src.is_file() and not src.is_symlink()
+                  and 0 < src.stat().st_size <= MAX_IMAGE_BYTES and src.stat().st_mtime >= since)
+        except OSError:
+            ok = False
+        if not ok:
+            missing.append(rel)
+            continue
+        dst = folder / f'preview_{i + 1}{src.suffix.lower()}'
+        shutil.copy2(src, dst)
+        kept.append(str(dst))
+    note = f'not rendered in the last check round: {", ".join(missing)}' if missing else ''
+    return kept, note
+
+
+def review_previews(
+    images: list[str | Path],
+    goal: str,
+    constraints: list[str] | None = None,
+    reference_path: str | Path | None = None,
+    model: str = '',
+    timeout: float | None = None,
+) -> dict[str, Any]:
+    """Stateless local review of rendered preview images of any graphic output (3D model, image, interface)."""
+    shots = [Path(p) for p in images if Path(p).is_file()]
+    empty = {'model': model, 'summary': '', 'issues': [], 'fixes': [], 'tokens': 0}
+    if not shots:
+        return {'status': 'skipped', 'reason': 'no preview image', **empty}
+    use_model = model or select_vision_model()
+    if not use_model:
+        return {'status': 'skipped', 'reason': 'no local vision model available', **empty, 'model': ''}
+    ref = Path(reference_path) if reference_path else None
+    has_ref = bool(ref and ref.is_file())
+    c_lines = '\n'.join(f'- {c}' for c in (constraints or [])[:20])
+    c_block = f'\nContract constraints:\n{c_lines}\n' if c_lines else ''
+    first = 2 if has_ref else 1
+    names = ', '.join(f'Image {first + i}' for i in range(len(shots)))
+    prompt = (
+        'You are a senior designer doing the final visual review of a graphic result before it ships '
+        '(for example a 3D model, a generated image, a chart or a user interface).\n'
+        + ('Image 1 is the target visual reference. ' if has_ref else '')
+        + f'{names}: renders of the result produced by the code.\n'
+        f'Goal: {goal}\n{c_block}\n'
+        'Review the renders in two parts.\n'
+        '1. Defects: missing or broken parts, wrong proportions or geometry, parts that overlap or float, '
+        'artifacts, cut-off or blank areas, unreadable text, requested elements missing'
+        + (', clear departures from the reference' if has_ref else '') + '.\n'
+        '2. Finish: the concrete improvements a skilled designer would still make for this goal, for example '
+        'proportions, alignment, spacing, hierarchy, readable labels, color and contrast.\n'
+        'Every fix must keep every contract constraint exactly (names, sizes, colors, counts, limits).\n'
+        'Set passed=true when there is no defect and a careful designer would ship it as it is. Otherwise set '
+        'passed=false; list each defect or missing finish in issues, tied to what is visible, and one concrete '
+        'code-level change per issue in fixes. At most 4 issues, most important first.'
+    )
+    return _ask(prompt, ([ref] if has_ref else []) + shots, use_model, timeout)

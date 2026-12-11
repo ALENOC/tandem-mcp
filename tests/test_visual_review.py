@@ -43,7 +43,7 @@ def ok(cond, msg):
 try:
     # 1. AUTONOMOUS_GUIDE stays under 1100 chars and includes screenshot review rule
     ok(len(server.AUTONOMOUS_GUIDE) < 1100 and 'ACCEPTED is final' in server.AUTONOMOUS_GUIDE
-       and 'reference_image' in server.AUTONOMOUS_GUIDE and 'screenshot' in server.AUTONOMOUS_GUIDE,
+       and 'reference_image' in server.AUTONOMOUS_GUIDE and 'preview_images' in server.AUTONOMOUS_GUIDE,
        f'bad AUTONOMOUS_GUIDE len={len(server.AUTONOMOUS_GUIDE)}')
 
     # 2. reference_image validation and copy into job folder (including idempotent resume)
@@ -225,7 +225,7 @@ try:
         ))
         ok(isinstance(res, list) and len(res) == 2, f'MCP receipt attaches screenshot: {type(res)} {res}')
         ok(isinstance(res[0], TextContent) and isinstance(res[1], ImageContent), f'content types: {res}')
-        ok('ACCEPTED' in res[0].text and 'Visual review: passed locally.' in res[0].text and 'Screenshot attached.' in res[0].text,
+        ok('ACCEPTED' in res[0].text and 'Visual review: passed locally.' in res[0].text and 'Screenshot attached' in res[0].text and 'job_continue once' in res[0].text,
            f'receipt text: {res[0].text}')
         ok(getattr(res[1], 'mime_type', getattr(res[1], 'mimeType', '')) == 'image/jpeg'
            and base64.b64decode(res[1].data) == TINY_JPG, 'attached JPEG bytes match')
