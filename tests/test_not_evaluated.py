@@ -128,8 +128,21 @@ try {
 }
 """
 
-# Chromium where WEB_VERIFY looks for it: the Playwright cache, then /usr/bin/chromium
-VERIFY_BROWSER = any(Path.home().glob('.cache/ms-playwright/chromium-*/chrome-linux*/chrome')) or Path('/usr/bin/chromium').exists()
+
+def _verify_browser() -> bool:
+    """True when the Playwright Chromium that WEB_VERIFY looks for first exists and starts headless. Its
+    /usr/bin/chromium fallback is not trusted: on CI runners it can be a wrapper that does not start."""
+    import subprocess
+    for chrome in sorted(Path.home().glob('.cache/ms-playwright/chromium-*/chrome-linux*/chrome'), reverse=True):
+        try:
+            return subprocess.run([str(chrome), '--headless=new', '--no-sandbox', '--disable-gpu', '--dump-dom',
+                                   'about:blank'], capture_output=True, timeout=30).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    return False
+
+
+VERIFY_BROWSER = _verify_browser()
 
 CONSTRAINTS = [
     'Increment button (#inc) increments #count by 1 on each click.',
@@ -186,9 +199,9 @@ try:
     ok('exit=0 cmd=tandem:web_check' in r1 and 'COVERAGE: complete' not in r1, f'smoke check lost or overclaimed: {r1}')
 
     # 2. Browser available (unjailed_checks=True) + genuinely broken interaction -> triggers repair, then passes.
-    # The verifier looks for Chromium where it does (Playwright cache, then /usr/bin/chromium); skipped without it.
+    # Needs the Playwright Chromium the verifier looks for; skipped without it.
     if not VERIFY_BROWSER:
-        print('SKIP case 2: no Chromium where verify_ui.mjs looks for it')
+        print('SKIP case 2: no Playwright Chromium for verify_ui.mjs')
     else:
         ws2 = tmp / 'ws_broken_inc'
         ws2.mkdir()
