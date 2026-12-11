@@ -681,7 +681,8 @@ def delegate(goal: str, workspace: str, verify_commands: list[str] = [], write_g
              max_repairs: int = 2, wait_seconds: int = 240, model: str = '', baseline: bool = True,
              max_seconds: int = 0, checks_network: bool = False, unjailed_checks: bool = False,
              constraints: list[str] = [], read_globs: list[str] = [],
-             reference_image: str = '', preview_images: list[str] = []) -> str | list[TextContent | ImageContent]:
+             reference_image: str = '', preview_images: list[str] = [],
+             check_seconds: int = 0) -> str | list[TextContent | ImageContent]:
     """Give the local executor a bounded task in a project and get a receipt.
 
     A web page needs a behavioural acceptance check: tandem:ui_test {"steps": [...]} runs a JSON
@@ -723,6 +724,8 @@ def delegate(goal: str, workspace: str, verify_commands: list[str] = [], write_g
     baseline: run the checks once before the work. The executor starts from their failures, and
       the receipt says when a check already passed, which means it proves nothing about this work.
     max_seconds: time limit of the job (0: none).
+    check_seconds: time limit of each verify command (0: TANDEM_CHECK_TIMEOUT, default 900). Give the real
+      duration of a slow check: one that does not finish within its limit before the work refuses the contract.
     checks_network: allow network access inside the sandbox when running verify_commands.
     unjailed_checks: run verify_commands outside bubblewrap (for checks needing host resources).
 
@@ -733,12 +736,14 @@ def delegate(goal: str, workspace: str, verify_commands: list[str] = [], write_g
     with a change, renames. Poor tasks: design choices, anything without a check."""
     try:
         ws = sandbox.Workspace(workspace, write_globs, allow_run, immutable, read_globs=read_globs)
+        sandbox.check_allow_run(allow_run)
         clean_constraints = _validate_contract(goal, constraints, verify_commands, write_globs)
         job = agent.start(goal, ws, list(verify_commands), max(3, min(max_steps, 80)), max(0, min(max_repairs, 5)), model,
                           context, baseline or strict(), max(0, int(max_seconds)),
                           checks_network=checks_network, unjailed_checks=unjailed_checks,
                           constraints=clean_constraints, require_proof=strict(), reference_image=reference_image,
-                          preview_images=visual_review.clean_preview_paths(preview_images))
+                          preview_images=visual_review.clean_preview_paths(preview_images),
+                          check_seconds=max(0, int(check_seconds)))
         _wait(job, 0 if host_managed() else wait_seconds)
         out = _host_managed_notice(job, _saved('delegate', 0, _receipt(job)))
         return _with_screenshot(job, out)
@@ -1217,6 +1222,7 @@ def lean_delegate(goal: str, workspace: str, write_globs: list[str], verify_comm
                   constraints: list[str] = [], allow_run: list[str] = [], context: str = '') -> str:
     try:
         ws = sandbox.Workspace(workspace, write_globs, allow_run, [])
+        sandbox.check_allow_run(allow_run)
         clean = _validate_contract(goal, constraints, verify_commands, write_globs)
         job = agent.start(goal, ws, list(verify_commands), 30, 2, '', context, True, 0,
                           constraints=clean, require_proof=strict())
@@ -1379,13 +1385,15 @@ def _auto_receipt(job):
 
 def auto_delegate(goal: str, workspace: str, write_globs: list[str], verify_commands: list[str],
                   constraints: list[str] = [], allow_run: list[str] = [], context: str = '',
-                  reference_image: str = '') -> str:
+                  reference_image: str = '', check_seconds: int = 0) -> str:
     try:
         ws = sandbox.Workspace(workspace, write_globs, allow_run, [])
+        sandbox.check_allow_run(allow_run)
         clean = _validate_contract(goal, constraints, verify_commands, write_globs)
         steps, repairs, seconds = _auto_limits()
         job = agent.start(goal, ws, list(verify_commands), steps, repairs, '', context, True, seconds,
-                          constraints=clean, require_proof=strict(), reference_image=reference_image)
+                          constraints=clean, require_proof=strict(), reference_image=reference_image,
+                          check_seconds=max(0, int(check_seconds)))
         _block(job, seconds)
         out = _saved('delegate', 0, _auto_receipt(job))
         return _log_mcp_boundary('delegate', {'goal': goal, 'workspace': workspace, 'write_globs': write_globs,
@@ -1435,15 +1443,17 @@ async def _await_job(job, seconds, ctx):
 async def auto_delegate_tool(goal: str, workspace: str, write_globs: list[str], verify_commands: list[str],
                              constraints: list[str] = [], allow_run: list[str] = [], context: str = '',
                              reference_image: str = '', preview_images: list[str] = [],
-                             ctx: Context | None = None) -> str | list[TextContent | ImageContent]:
+                             check_seconds: int = 0, ctx: Context | None = None) -> str | list[TextContent | ImageContent]:
     try:
         ws = sandbox.Workspace(workspace, write_globs, allow_run, [])
+        sandbox.check_allow_run(allow_run)
         clean = _validate_contract(goal, constraints, verify_commands, write_globs)
         previews = visual_review.clean_preview_paths(preview_images)
         steps, repairs, seconds = _auto_limits()
         job = await anyio.to_thread.run_sync(lambda: agent.start(
             goal, ws, list(verify_commands), steps, repairs, '', context, True, seconds,
-            constraints=clean, require_proof=strict(), reference_image=reference_image, preview_images=previews))
+            constraints=clean, require_proof=strict(), reference_image=reference_image, preview_images=previews,
+            check_seconds=max(0, int(check_seconds))))
         await _await_job(job, seconds, ctx)
         out = _saved('delegate', 0, _auto_receipt(job))
         logged = _log_mcp_boundary('delegate', {'goal': goal, 'workspace': workspace, 'write_globs': write_globs,
@@ -1488,7 +1498,9 @@ _AUTO_TOOLS = {
                                 'preview_images: for any graphic output (3D model, image, chart, interface), up to 3 '
                                 'workspace paths of images a verify command renders (for example xvfb-run openscad -o '
                                 'preview.png model.scad), with views that show every required part; the local model '
-                                'reviews them and they come back with the receipt.'),
+                                'reviews them and they come back with the receipt. '
+                                'check_seconds: time limit of each verify command (default 900); give the real '
+                                'duration of a slow check, or the contract is refused when it times out before the work.'),
     'job_continue': (auto_job_continue_tool, 'Send a FAILED job on locally with a one-line hint; blocks until done.'),
     'job_status': (auto_job_status_tool, 'Wait for a job that was still running and return its verdict.'),
     'job_rollback': (None, 'Undo every change of a job.'),

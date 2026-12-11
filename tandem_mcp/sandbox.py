@@ -317,6 +317,27 @@ def _unquote_target(text):
     return words[0]
 
 
+def chained_patterns(allow_run):
+    """allow_run patterns that hold a shell separator (&& or ;). Commands are matched one part at a time, split at
+    those separators, so such a pattern never matches anything and every run() of the executor is refused."""
+    bad = []
+    for pat in allow_run or []:
+        bare = re.sub(r'\\.', '', str(pat))            # escaped characters are literal: \; is not a separator
+        bare = re.sub(r'\[[^\]]*\]', '', bare)          # nor is a character inside a class like [^;]
+        if '&&' in bare or ';' in bare:
+            bad.append(str(pat))
+    return bad
+
+
+def check_allow_run(allow_run):
+    bad = chained_patterns(allow_run)
+    if bad:
+        raise SandboxError(
+            'allow_run refused: ' + ', '.join(repr(b) for b in bad) + ' holds && or ;. Each part of a chained command '
+            'is matched on its own, so this pattern never matches. List one pattern per part instead, for example '
+            "'^cd designs/x/scripts$' and '^python3 ' rather than '^cd designs/x/scripts && '.")
+
+
 def split_command(command):
     """Parts of a shell command between ; && || | & and line ends, quotes respected.
     Returns (parts, redirection targets). Command substitution is refused."""

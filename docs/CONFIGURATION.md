@@ -24,6 +24,7 @@ All settings are controlled via environment variables read by the `tandem-mcp` s
 | `TANDEM_REQUIRE_FULL_BACKUP` | `1` refuses `run` and `job_feedback(accepted=True)` when files are unbacked | `0` |
 | `TANDEM_RUN_OUTPUT_CAP` | Bytes of command output kept in RAM (head+tail) | `2097152` |
 | `TANDEM_RUN_TIMEOUT` | Default timeout for executor `run` commands (seconds) | `180` |
+| `TANDEM_CHECK_TIMEOUT` | Default time limit of each verify command when the contract gives no `check_seconds` (seconds) | `900` |
 | `TANDEM_LOG_CAP` | Max bytes streamed to `output.txt` by `digest_command` | `67108864` |
 | `TANDEM_REDACT` | `0` disables secret redaction on tool outputs | `1` |
 | `TANDEM_SNAPSHOT_FILE_CAP` | Max pre-task file size backed up by `take_snapshot` in bytes (`0` disables) | `8388608` |

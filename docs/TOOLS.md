@@ -6,7 +6,7 @@ All 20 tools exposed by `tandem-mcp` over stdio MCP. Every tool output passes th
 
 Only four tools are exposed, for an orchestrator that should spend as few tokens as possible:
 
-- `delegate(goal, workspace, write_globs, verify_commands, constraints, allow_run, context)`: same strict contract as below. The call blocks while the local model writes, runs the checks and repairs (up to `TANDEM_MAX_REPAIRS` rounds within `TANDEM_JOB_SECONDS`), with no cloud call. It returns `job ...: ACCEPTED. N checks and M constraints verified locally (...). Changed: ... Nothing else to do.` or `FAILED (state)` followed only by the failing checks (for a `tandem:ui_test`, only its failing steps).
+- `delegate(goal, workspace, write_globs, verify_commands, constraints, allow_run, context, reference_image, preview_images, check_seconds)`: same strict contract as below. The call blocks while the local model writes, runs the checks and repairs (up to `TANDEM_MAX_REPAIRS` rounds within `TANDEM_JOB_SECONDS`), with no cloud call. It returns `job ...: ACCEPTED. N checks and M constraints verified locally (...). Changed: ... Nothing else to do.` or `FAILED (state)` followed only by the failing checks (for a `tandem:ui_test`, only its failing steps).
 - `job_continue(job_id, hint)`: sends a failed job on locally with a one-line hint, and blocks the same way.
 - `job_status(job_id)`: waits for a job that was still running.
 - `job_rollback(job_id)`: undoes every change of a job.
@@ -45,7 +45,7 @@ Classify a request before acting, with no LLM call. Returns JSON with a `route`:
 
 ### `delegate`
 Delegate a bounded coding task in `workspace` under a strict contract (`TANDEM_STRICT=1` default).
-- **Parameters:** `goal` (required), `workspace` (required), `verify_commands` (`[]`), `write_globs` (`[]`), `allow_run` (`[]`), `immutable` (`[]`), `context` (`""`), `max_steps` (`30`), `max_repairs` (`2`), `wait_seconds` (`240`), `model` (`""`), `baseline` (`true`), `max_seconds` (`0`), `checks_network` (`false`), `unjailed_checks` (`false`), `constraints` (`[]`), `read_globs` (`[]`).
+- **Parameters:** `goal` (required), `workspace` (required), `verify_commands` (`[]`), `write_globs` (`[]`), `allow_run` (`[]`), `immutable` (`[]`), `context` (`""`), `max_steps` (`30`), `max_repairs` (`2`), `wait_seconds` (`240`), `model` (`""`), `baseline` (`true`), `max_seconds` (`0`), `checks_network` (`false`), `unjailed_checks` (`false`), `constraints` (`[]`), `read_globs` (`[]`), `reference_image` (`""`), `preview_images` (`[]`), `check_seconds` (`0`: `TANDEM_CHECK_TIMEOUT`). A check that does not finish within `check_seconds` before the work refuses the contract; an `allow_run` pattern holding `&&` or `;` is refused, because commands are matched one part at a time.
 - **Contract rules (strict mode):** `goal` must have concrete targets (>= 8 words, >= 40 chars); `write_globs` must name specific files/folders (no `*` or `**/*`); `verify_commands` must include at least one command that can fail; `constraints` (<= 160 chars, one requirement each) are required for visual/UI files or text-only checks. `read_globs` optionally restricts `read_file`, `list_files`, and `search` (empty: all workspace files).
 - **Web pages:** a task that writes `.html` is refused when its checks only parse or lint the code (`node --check`, `py_compile`, `eslint`, ...). Add a behavioural check, usually a `tandem:ui_test` (below), or a script that runs the page.
 

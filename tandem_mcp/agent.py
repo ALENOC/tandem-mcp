@@ -110,6 +110,20 @@ def slow_check_seconds():
         return max(0.0, float(os.environ.get('TANDEM_SLOW_CHECK_S', 30)))
     except ValueError:
         return 30.0
+
+
+def check_timeout_default():
+    """Seconds one verify command may run when the contract gives no check_seconds."""
+    try:
+        return max(1, int(float(os.environ.get('TANDEM_CHECK_TIMEOUT', 900))))
+    except ValueError:
+        return 900
+
+
+def _timed_out(code, out):
+    return code == 124 and '[timeout after ' in (out or '')[-80:]
+
+
 STATE_MARK = '\n\nState of the work, kept by the server:'
 
 
@@ -689,8 +703,12 @@ def _compact_messages_view(messages, keep_recent=2, only=None):
 class Task:
     def __init__(self, job, folder, goal, workspace, verify, max_steps=30, max_repairs=2, model='', context='',
                  baseline=True, max_seconds=0, checks_network=False, unjailed_checks=False, constraints=None,
-                 require_proof=False, reference_image='', preview_images=None):
+                 require_proof=False, reference_image='', preview_images=None, check_seconds=0):
         self.require_proof = bool(require_proof)
+        cs = int(check_seconds or 0)
+        self.check_seconds = cs if cs > 0 else check_timeout_default()
+        if max_seconds:
+            self.check_seconds = max(1, min(self.check_seconds, int(max_seconds)))
         self.job, self.folder, self.goal, self.ws = job, folder, goal, workspace
         self.verify, self.max_steps, self.max_repairs, self.model = list(verify), max_steps, max_repairs, model
         self.context, self.baseline, self.max_seconds = context, baseline, max_seconds
@@ -737,6 +755,23 @@ class Task:
         self.slow_warned = False           # a slow passing check was sent back once already
         self.slow = []                     # checks that passed slowly at the accepted finish: (command, seconds)
         self.t0 = time.time()
+
+    def _check_too_slow_to_run(self, command):
+        """Refusal text when run() is asked for a verify command that took longer than the run limit before the
+        work: it could only time out there, and the server runs it after finish with the check limit anyway."""
+        wanted = ' '.join(str(command).split())
+        if wanted not in {' '.join(v.split()) for v in self.verify}:
+            return ''
+        limit = float(sandbox._run_timeout())
+        for c in self.before or []:
+            if ' '.join(str(c.get('command', '')).split()) != wanted:
+                continue
+            secs = float(c.get('seconds') or 0)
+            if c.get('timed_out') or secs > limit:
+                return (f'not run: this verify command took {secs:.0f} s before the work, longer than the {limit:.0f} s '
+                        f'limit of run(), so it would only time out here. Do not run it: when the edit is done call '
+                        f'finish, and the server runs it with its {self.check_seconds} s check limit.')
+        return ''
 
     def _remaining_seconds(self):
         if not self.max_seconds:
@@ -931,6 +966,9 @@ class Task:
                     'Do not retry disallowed syntax variants; use an allowed command or call finish '
                     'so the server runs the configured checks.'
                 ) from exc
+            slow = self._check_too_slow_to_run(command)
+            if slow:
+                raise sandbox.SandboxError(slow)
             run_ctx = self.ws.run_lock if self.ws.run_lock is not None else contextlib.nullcontext()
             with run_ctx:
                 self.take_snapshot()
@@ -1245,7 +1283,8 @@ class Task:
                 if _is_stopped(self.job):
                     break
                 rem = self._remaining_seconds()
-                check_timeout = 900 if (rem is None or full_timeout) else max(1.0, min(900.0, rem))
+                cap = float(self.check_seconds)
+                check_timeout = cap if (rem is None or full_timeout) else max(1.0, min(cap, rem))
                 nonce = secrets.token_hex(8)
                 proof_path = None
                 # unbuffered Python output: each line reaches the pipe when printed, so a slow part shows where it is
@@ -1327,6 +1366,8 @@ class Task:
                         if code == 0 and covered:
                             entry['covers_constraints'] = covered
                             entry['observed'] = '; '.join(obs_list)
+                    if _timed_out(code, out):
+                        entry['timed_out'] = round(check_timeout, 1)
                     if 'seconds' in timing:
                         entry['seconds'] = timing['seconds']
                         if timing.get('gaps'):
@@ -1854,6 +1895,14 @@ class Task:
         if (self.verify or self.web_check_spec) and self.baseline:
             self.before = self.run_checks(phase='baseline')
             failing = [c for c in self.before if c['exit'] != 0]
+            hung = [c for c in self.before if c.get('timed_out')]
+            if hung:
+                # a check that cannot finish within its limit times out at every later verification too
+                raise sandbox.SandboxError(
+                    'contract refused before any work: ' + '; '.join(
+                        f'the check `{c["command"]}` did not finish within its {c["timed_out"]:.0f} s limit' for c in hung)
+                    + '. Every verification would time out the same way. Give check_seconds with the real duration '
+                    f'of the slowest check (now {self.check_seconds} s, at most the job time limit) or a faster check.')
             if self.require_proof and not failing and not self.constraints:
                 raise sandbox.SandboxError('contract refused before any work: every check already passes, so nothing would '
                                            'prove the result. Add a check that fails now, or constraints to inspect.')
@@ -2247,9 +2296,10 @@ class Task:
                     allow_run=[r.pattern for r in self.ws.allow_run],
                     immutable=self.ws.immutable, checks_network=self.checks_network, unjailed_checks=self.unjailed_checks,
                     verify=self.verify, constraints=self.constraints, model=self.model, used=self.used, max_steps=self.max_steps,
-                    max_repairs=self.max_repairs, max_seconds=self.max_seconds,
+                    max_repairs=self.max_repairs, max_seconds=self.max_seconds, check_seconds=self.check_seconds,
                     protocol='native tool calls' if self.native else 'JSON replies',
-                    before=[{k: c[k] for k in ('command', 'exit', 'seconds') if k in c} for c in self.before], weak=weak,
+                    before=[{k: c[k] for k in ('command', 'exit', 'seconds', 'timed_out') if k in c} for c in self.before],
+                    weak=weak,
                     protected=sorted(self.ws.protected), restored=self.restored, touched=sorted(self.touched),
                     created_dirs=sorted(self.created_dirs), require_proof=self.require_proof,
                     evidence={str(n): rows for n, rows in self.evidence.items()}, unproven=self.unproven,
@@ -2364,13 +2414,14 @@ def _launch(task, body_of, release=None, ws_lease=None):
 
 def start(goal, workspace, verify, max_steps=30, max_repairs=2, model='', context='', baseline=True, max_seconds=0,
           release=None, checks_network=False, unjailed_checks=False, constraints=None, with_thread=False,
-          require_proof=False, reference_image='', preview_images=None):
+          require_proof=False, reference_image='', preview_images=None, check_seconds=0):
     ws_lease = store.acquire_workspace_lease(workspace.root, owner_id='delegate') if workspace.claims is None else None
     try:
         job, folder = store.new_job('delegate')
         task = Task(job, folder, goal, workspace, verify, max_steps, max_repairs, model, context, baseline, max_seconds,
                     checks_network=checks_network, unjailed_checks=unjailed_checks, constraints=constraints,
-                    require_proof=require_proof, reference_image=reference_image, preview_images=preview_images)
+                    require_proof=require_proof, reference_image=reference_image, preview_images=preview_images,
+                    check_seconds=check_seconds)
         task._save('running', '', [])
         thread = _launch(task, task.run, release, ws_lease=ws_lease)
         return (job, thread) if with_thread else job
@@ -2463,7 +2514,8 @@ def resume(job, hint, extra_steps=15):
                     data.get('model', ''), data.get('context', ''), False, data.get('max_seconds', 0),
                     checks_network=data.get('checks_network', False), unjailed_checks=data.get('unjailed_checks', False),
                     constraints=data.get('constraints'), require_proof=data.get('require_proof', False),
-                    reference_image=data.get('reference_image', ''), preview_images=data.get('preview_images'))
+                    reference_image=data.get('reference_image', ''), preview_images=data.get('preview_images'),
+                    check_seconds=data.get('check_seconds', 0))
         task.screenshot = str(data.get('screenshot') or '')
         task.previews = [str(x) for x in data.get('previews') or []]
         task.visual_strikes = int(data.get('visual_strikes') or 0)

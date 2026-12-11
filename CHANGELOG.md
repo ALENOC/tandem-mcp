@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.4.2
+
+### Slow checks fail fast
+- **`check_seconds`:** each verify command could run at most 900 s, a fixed limit. A check that needs longer (in a real job a full route and DRC gate of about 1000 s) timed out at every verification, so the job could never pass and sat for 15 minutes on each try. `delegate` (full and autonomous profiles) now takes `check_seconds`, the limit of each verify command; the default comes from `TANDEM_CHECK_TIMEOUT` (900) and it never exceeds `max_seconds`. It is kept with the job, so `job_continue` uses it too.
+- **A check that times out before the work refuses the contract:** when a check does not finish within its limit in the baseline run, the job stops there with `contract refused before any work`, names the check and asks for `check_seconds` with the real duration or a faster check. Before, the executor started work that no verification could ever accept.
+- **No run() of a check that can only time out:** the executor used to run the slow check itself with `run()`, whose limit is 180 s (`TANDEM_RUN_TIMEOUT`), and waited three minutes for a sure timeout. A verify command that took longer than that limit before the work is now refused at once, with the advice to call finish so the server runs it with the check limit.
+
+### Contract
+- **allow_run patterns with `&&` or `;` are refused:** commands are matched one part at a time, split at `&&`, `||`, `;` and `|`, so a pattern such as `'^cd scripts && '` never matched and every `run()` of the executor was refused (four wasted steps in the same job). `delegate` now refuses such a pattern and shows the form that works: one pattern per part, for example `'^cd scripts$'` and `'^python3 '`. Escaped characters and character classes (`\;`, `[^;]`) are not counted.
+
 ## 4.4.1
 
 ### Checks
