@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.4.1
+
+### Checks
+- **Check scripts outside the project:** the jail that runs `verify_commands` shows only the workspace and the system folders, with `$HOME` and `/tmp` empty, so a check script kept outside the project (for example `~/checks/check.mjs` or `/tmp/check.sh`) was missing there and the job ended `FAILED` although the code was complete. A file that a check names by an absolute or `~` path outside the workspace is now mounted read only at the same path; the rest of `$HOME` stays hidden. Only the file is mounted, not its folder: a script that imports files next to it should live in the workspace.
+
 ## 4.4.0
 
 ### Local visual review

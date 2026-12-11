@@ -631,15 +631,47 @@ def skip_dirs(root):
     return out
 
 
-def jail_command(command, root, allow_net=False):
-    """The bubblewrap call that runs `command` with only `root` writable and host $HOME hidden."""
+_JAIL_SYSTEM_DIRS = ('/usr', '/bin', '/sbin', '/lib', '/lib64', '/lib32', '/etc', '/opt', '/nix')
+
+
+def outside_files(command, root):
+    """Existing regular files the command names by an absolute or ~ path outside `root`, for
+    example a check script the orchestrator keeps in another folder. The jail hides $HOME and /tmp,
+    so such a check could never run there; these files are mounted read only at the same path."""
+    root = Path(root).resolve()
+    try:
+        words = shlex.split(str(command))
+    except ValueError:
+        words = str(command).split()
+    found = []
+    for word in words:
+        for part in word.split('=') if '=' in word else (word,):
+            if not part.startswith(('/', '~')):
+                continue
+            try:
+                path = Path(os.path.expanduser(part)).resolve()
+                if not path.is_file():
+                    continue
+            except (OSError, RuntimeError):
+                continue
+            text = str(path)
+            if path == root or root in path.parents or any(text == d or text.startswith(d + '/') for d in _JAIL_SYSTEM_DIRS):
+                continue
+            if text not in found:
+                found.append(text)
+    return found
+
+
+def jail_command(command, root, allow_net=False, ro_files=()):
+    """The bubblewrap call that runs `command` with only `root` writable and host $HOME hidden.
+    `ro_files` are host files outside `root` mounted read only at the same path."""
     root = Path(root).resolve()
     home = Path.home().resolve()
     args = ['bwrap', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--tmpfs', '/run']
     if allow_net or os.environ.get('TANDEM_SANDBOX_NET', '') == '1':
         if os.path.isdir('/run/systemd/resolve') and not os.path.islink('/run/systemd/resolve'):
             args += ['--ro-bind', '/run/systemd/resolve', '/run/systemd/resolve']
-    for sys_dir in ('/usr', '/bin', '/sbin', '/lib', '/lib64', '/lib32', '/etc', '/opt', '/nix'):
+    for sys_dir in _JAIL_SYSTEM_DIRS:
         if os.path.islink(sys_dir):
             args += ['--symlink', os.readlink(sys_dir), sys_dir]
         elif os.path.isdir(sys_dir):
@@ -673,6 +705,8 @@ def jail_command(command, root, allow_net=False):
         dirnames[:] = keep
     for m in skip_mounts:
         args += ['--ro-bind', m, m]
+    for f in ro_files:
+        args += ['--ro-bind', f, f]
     if not allow_net and os.environ.get('TANDEM_SANDBOX_NET', '') != '1':
         args += ['--unshare-net']
     return args + ['--unshare-pid', '--unshare-ipc', '--die-with-parent', '--new-session', '--chdir', str(root), '/bin/sh', '-c', command]
@@ -746,7 +780,8 @@ def _log_cap(default=64 * 1024 * 1024):
 
 
 def run(command, cwd, timeout=None, jail=False, allow_net=False, strip_env=None, max_output_bytes=None,
-        guard_symlinks=True, log_path=None, log_cap_bytes=None, stop_event=None, extra_env=None, timing=None):
+        guard_symlinks=True, log_path=None, log_cap_bytes=None, stop_event=None, extra_env=None, timing=None,
+        ro_files=()):
     """Run a shell command, return (exit code, combined output). jail=True runs it inside the
     operating system sandbox when there is one. Output kept in RAM is bounded to avoid OOM.
     A dict passed as timing gets 'seconds' (the run time) and 'gaps': the longest silences of the
@@ -777,7 +812,7 @@ def run(command, cwd, timeout=None, jail=False, allow_net=False, strip_env=None,
     if os.name == 'posix':
         popen_kw['start_new_session'] = True
     if use_jail:
-        proc = subprocess.Popen(jail_command(command, cwd, allow_net=allow_net), **popen_kw)
+        proc = subprocess.Popen(jail_command(command, cwd, allow_net=allow_net, ro_files=ro_files), **popen_kw)
     else:
         proc = subprocess.Popen(command, shell=True, cwd=str(cwd), **popen_kw)
 

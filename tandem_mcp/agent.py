@@ -1277,6 +1277,8 @@ class Task:
                         stop_event=stop_ev,
                         extra_env=extra_env,
                         timing=timing,
+                        # a check script the orchestrator keeps outside the project stays reachable, read only
+                        ro_files=sandbox.outside_files(command, self.ws.root),
                     )
                     covered, obs_list = [], []
                     not_eval_reason = None
