@@ -65,7 +65,11 @@ def parse(command: str) -> dict:
         raise ValueError('tandem:ui_test needs {"steps": [...]} with at least one step')
     for step in spec['steps']:
         if not isinstance(step, dict) or not (set(step) & _STEP_KEYS):
-            raise ValueError(f'tandem:ui_test step {step!r} has no known action ({", ".join(sorted(_STEP_KEYS))})')
+            named = step.get('action') if isinstance(step, dict) else None
+            hint = (f'; the action is the key, e.g. {{"wait": 500}} or {{"click": "#btn"}}, not {{"action": "{named}"}}'
+                    if isinstance(named, str) else '')
+            raise ValueError(f'tandem:ui_test step {step!r} has no known action '
+                             f'({", ".join(sorted(_STEP_KEYS))}){hint}')
     if not any(set(s) & _ASSERT_KEYS for s in spec['steps']):
         raise ValueError('tandem:ui_test must assert something (expect, exists, text, js or color), not only act')
     return spec

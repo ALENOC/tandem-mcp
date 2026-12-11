@@ -30,6 +30,8 @@ ok(ui_test.is_ui_test('tandem:ui_test {"steps":[{"exists":"#c"}]}'), 'prefix det
 ok(not ui_test.is_ui_test('node --check app.js'), 'shell check is not a ui_test')
 ok('JSON object' in refused(lambda: ui_test.parse('tandem:ui_test {bad')), 'malformed JSON refused')
 ok('at least one step' in refused(lambda: ui_test.parse('tandem:ui_test {"steps":[]}')), 'empty scenario refused')
+msg = refused(lambda: ui_test.parse('tandem:ui_test {"steps":[{"action":"wait","ms":800},{"js":"1"}]}'))
+ok('no known action' in msg and '{"wait": 500}' in msg, f'action-keyed step refused with the right form: {msg}')
 ok('assert something' in refused(lambda: ui_test.parse('tandem:ui_test {"steps":[{"click":"#a"}]}')),
    'action-only scenario refused')
 
