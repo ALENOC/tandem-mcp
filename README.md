@@ -55,7 +55,7 @@ Yes, on medium and large work. With **Opus 5.5** as the orchestrator in Claude C
 | Cron parser module with tests | **51%** |
 | Boids web simulation | **42%** |
 | Orbital web simulation | **58%** |
-| 3D neon portal (4 files) | **50%** |
+| 3D neon portal | **50%** |
 | **All tasks** | **50%** |
 
 Saving on the cloud cost per working result, at list prices, with failed attempts counted. Report [`REEVAL_STRATA.json`](benchmarks/opus/REEVAL_STRATA.json): every artifact was checked three times by independent evaluators that neither arm sees, and all 30 verdicts agreed.
@@ -64,7 +64,7 @@ Saving on the cloud cost per working result, at list prices, with failed attempt
 
 The trade-offs:
 
-- **Quality:** Direct 15/15, Tandem 14/15. The Tandem miss is portal pair 3: its controls pass, but the scene has 5,659 near-white pixels in the evaluator's sample area against a limit of 4,500 (the prompt only asks for "no large white areas"). With 3 pairs per task, a 1-success gap is not decisive. Direct pages still have more visual polish; the Tandem pages do what the prompt asks, at 60 FPS.
+- **Quality:** Direct 15/15, Tandem 14/15. The Tandem miss is portal pair 3: its controls pass, but the scene has 5,659 near-white pixels in the evaluator's sample area against a limit of 4,500 (the prompt only asks for "no large white areas"). With 3 pairs per task, a 1-success gap is not decisive. Direct pages still have more visual polish; the Tandem pages do what the prompt asks. The pair-1 pages shown below run at 60 FPS on both arms.
 - **Time:** a Tandem result takes a median of 2.6 to 10 minutes on medium and large tasks, against 48 seconds to 2.3 minutes direct. All 15 Tandem attempts took 79 minutes, all 15 Direct attempts 17.
 - **Small edits do not pay:** Tandem tells Opus to do edits under about 30 lines itself.
 - **How the arms ran:** both arms first ran as counterbalanced pairs. In that pass, two Tandem jobs got stuck on a Tandem bug (pixel regions in `tandem:ui_test`, fixed in 4.3.0) and Opus patched them itself, so the 15 Tandem attempts were run again on the fixed code. The report takes Direct from the first run and Tandem from the second. The superseded first Tandem pass, re-checked the same way, gave 14/15 at `$0.149` per success (**-48%**), so the result does not depend on which pass is used ([`REEVAL_STRATA_FIRST_PASS.json`](benchmarks/opus/REEVAL_STRATA_FIRST_PASS.json)).

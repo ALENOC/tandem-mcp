@@ -9,7 +9,7 @@ const TASKS = {
     why: "3/3 on both arms, no hints and no stuck jobs in the Tandem run. Tandem costs 42% less per success and takes 2.7 minutes against 48 seconds." },
   gen_orbital: { name: "Orbital web simulation", kind: "Web page",
     why: "3/3 on both arms, all verified on the first delegate call. Tandem costs 58% less per success. Direct pages show more polish (titled HUD, labelled stats, glowing planets); Tandem pages are plainer and do what the prompt asks." },
-  gen_portal_spec: { name: "3D neon portal (4 files)", kind: "3D web app",
+  gen_portal_spec: { name: "3D neon portal", kind: "3D web app",
     why: "Direct 3/3, Tandem 2/3. Tandem pair 3 fails the visual check (5,659 near-white pixels against a limit of 4,500; the prompt only says to keep glows soft) while its controls pass. Pair 2 needed a second delegate call after a ui_test step was written in the wrong form. No hints or stuck jobs. Tandem costs 50% less per success, takes about 10 minutes against 2.3." },
 };
 const ORDER = ["py_discount", "py_cron", "web_boids", "gen_orbital", "gen_portal_spec"];

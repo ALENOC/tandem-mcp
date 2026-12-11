@@ -93,8 +93,8 @@ attempts per arm), the direct arm delivered 15/15 results in budget and Tandem 1
 53\% and cloud cost per success by 50\% (\$0.144 vs \$0.285), with 71\% fewer output tokens. Medium and large tasks
 saved 42\% to 58\% per success; the 5-line fix cost 42\% more (about 7\% more without one attempt on a cold cloud
 prompt cache) and stays direct. Median Tandem time was 2.6 to 10 min on medium and large tasks, against 48 s to
-2.3 min direct. The one Tandem miss is a portal with too many near-white pixels for the evaluator. Every passing
-page runs at 60 FPS; direct pages have more visual polish. A first Tandem pass, superseded after a fix to pixel
+2.3 min direct. The one Tandem miss is a portal with too many near-white pixels for the evaluator. The pair-1 pages
+shown in the README run at 60 FPS; direct pages have more visual polish. A first Tandem pass, superseded after a fix to pixel
 regions in \code{tandem:ui_test}, gave 14/15 at \$0.149 per success (-48\%). Local model: Qwen4 35B A3B
 (\code{qwen4-35b-a3b-gsq-rco-iq3_xxs}, text only) on Strata with a 262,144-token context, on an AMD Radeon RX 6800
 series GPU (16 GB). Details: \code{docs/BENCHMARKS.md} and \url{https://alenoc.github.io/tandem-mcp/}.
