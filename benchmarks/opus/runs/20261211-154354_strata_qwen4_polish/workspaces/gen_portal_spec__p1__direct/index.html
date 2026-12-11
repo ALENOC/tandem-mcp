@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Portal 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #03020a; font-family: "Segoe UI", system-ui, sans-serif; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #hud {
+    position: fixed; top: 16px; left: 16px; padding: 14px 16px; min-width: 250px;
+    color: #dff6ff; border-radius: 14px;
+    background: rgba(30, 20, 70, 0.28);
+    border: 1px solid rgba(140, 200, 255, 0.22);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(120, 80, 255, 0.10);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    user-select: none;
+  }
+  #hud h1 {
+    margin: 0 0 8px; font-size: 16px; letter-spacing: 3px; font-weight: 700;
+    color: #8ff4ff; text-shadow: 0 0 6px rgba(0, 230, 255, 0.55), 0 0 14px rgba(200, 60, 255, 0.35);
+  }
+  .stats { display: flex; gap: 14px; font-size: 12px; font-family: ui-monospace, Consolas, monospace; margin-bottom: 10px; color: #b9c8ff; }
+  .stats b { color: #ff8cf2; font-weight: 600; }
+  .row { display: flex; gap: 8px; margin-bottom: 10px; }
+  button {
+    flex: 1; padding: 6px 10px; font-size: 12px; cursor: pointer; color: #e8fbff;
+    background: rgba(80, 60, 180, 0.25); border: 1px solid rgba(0, 220, 255, 0.35);
+    border-radius: 8px; transition: background .15s, box-shadow .15s;
+  }
+  button:hover { background: rgba(0, 200, 255, 0.18); box-shadow: 0 0 10px rgba(0, 220, 255, 0.3); }
+  .slider { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #b9c8ff; }
+  .slider input { flex: 1; accent-color: #c45bff; }
+  #speedVal { width: 36px; text-align: right; font-family: ui-monospace, Consolas, monospace; color: #8ff4ff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <h1>NEON PORTAL 3D</h1>
+  <div class="stats">
+    <span>FPS <b id="fps">0</b></span>
+    <span>POLYS <b id="polys">0</b></span>
+    <span>PARTS <b id="parts">0</b></span>
+  </div>
+  <div class="row">
+    <button id="pauseBtn">Pause</button>
+    <button id="orbitBtn">Orbit ON</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+  <div class="slider">
+    <span>Speed</span>
+    <input id="speed" type="range" min="0.2" max="3.0" step="0.1" value="1.0">
+    <span id="speedVal">1.0x</span>
+  </div>
+</div>
+<script>
+(() => {
+'use strict';
+// ---------------------------------------------------------------- setup
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1, FL = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  FL = (H / 2) / Math.tan((55 * Math.PI / 180) / 2);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------------------------------------------------------------- math
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const LIGHT = norm([0.45, 0.85, 0.55]);
+const rotY = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c]; };
+const rotZ = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]]; };
+
+const cam = { eye: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] };
+const NEAR = 0.15;
+function setCamera(angle) {
+  const R = 9.6;
+  cam.eye = [Math.sin(angle) * R, 2.7 + 0.5 * Math.sin(angle * 0.7), Math.cos(angle) * R];
+  const target = [0, 2.0, 0];
+  cam.f = norm(sub(target, cam.eye));
+  cam.r = norm(cross(cam.f, [0, 1, 0]));
+  cam.u = cross(cam.r, cam.f);
+}
+function toCam(p) {
+  const d = sub(p, cam.eye);
+  return [dot(d, cam.r), dot(d, cam.u), dot(d, cam.f)];
+}
+function projC(c) { // camera-space -> screen
+  return { x: W / 2 + c[0] * FL / c[2], y: H / 2 - c[1] * FL / c[2], z: c[2] };
+}
+function project(p) {
+  const c = toCam(p);
+  if (c[2] < NEAR) return null;
+  return projC(c);
+}
+
+// ---------------------------------------------------------------- geometry
+function makeBox(cx, cy, cz, sx, sy, sz, base, edge) {
+  const h = [sx / 2, sy / 2, sz / 2], c = [cx, cy, cz], faces = [];
+  const uv = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+    const b = (a + 1) % 3, d = (a + 2) % 3, v = [];
+    for (const [u, w] of uv) {
+      const p = [0, 0, 0];
+      p[a] = c[a] + s * h[a]; p[b] = c[b] + u * h[b]; p[d] = c[d] + w * h[d];
+      v.push(p);
+    }
+    const n = [0, 0, 0]; n[a] = s;
+    faces.push({ v, n, base, edge });
+  }
+  return faces;
+}
+const CYAN = [0, 235, 255], MAGENTA = [255, 60, 220], VIOLET = [160, 90, 255];
+const staticFaces = [
+  ...makeBox(0, 0.15, 0, 6.4, 0.3, 3.4, [26, 28, 62], CYAN),        // lower tier
+  ...makeBox(0, 0.45, 0, 4.6, 0.3, 2.5, [34, 30, 74], VIOLET),      // upper tier
+  ...makeBox(-1.55, 2.2, 0, 0.5, 3.2, 0.5, [36, 24, 70], MAGENTA),  // left pillar
+  ...makeBox(1.55, 2.2, 0, 0.5, 3.2, 0.5, [36, 24, 70], MAGENTA),   // right pillar
+  ...makeBox(0, 4.0, 0, 4.0, 0.4, 0.62, [32, 26, 76], CYAN),        // lintel
+  ...makeBox(0, 4.36, 0, 2.2, 0.32, 0.46, [40, 26, 80], MAGENTA),   // crown cap
+];
+// octahedron template
+const OCT_V = [[0, 1.6, 0], [0, -1.6, 0], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1]];
+const OCT_T = [];
+for (let i = 0; i < 4; i++) { const a = 2 + i, b = 2 + (i + 1) % 4; OCT_T.push([0, a, b], [1, b, a]); }
+const CRYSTAL_COLORS = [CYAN, MAGENTA, VIOLET, CYAN, MAGENTA, VIOLET];
+const POLY_COUNT = staticFaces.length + 6 * OCT_T.length; // 36 + 48 = 84
+const PORTAL = [0, 2.2, 0];
+
+// ---------------------------------------------------------------- sprites (soft glow, tiny core)
+function makeSprite(rgb) {
+  const s = 64, cv = document.createElement('canvas'); cv.width = cv.height = s;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  const [r, gg, b] = rgb;
+  gr.addColorStop(0, 'rgba(255,255,255,0.85)');
+  gr.addColorStop(0.07, `rgba(${r},${gg},${b},0.8)`);
+  gr.addColorStop(0.25, `rgba(${r},${gg},${b},0.22)`);
+  gr.addColorStop(0.6, `rgba(${r},${gg},${b},0.05)`);
+  gr.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  return cv;
+}
+const SPRITES = [makeSprite(CYAN), makeSprite(MAGENTA), makeSprite(VIOLET)];
+
+// ---------------------------------------------------------------- stars & particles
+const STAR_COUNT = 180, PART_COUNT = 110;
+let stars = [], particles = [];
+function rand(a, b) { return a + Math.random() * (b - a); }
+function initStars() {
+  stars = [];
+  for (let i = 0; i < STAR_COUNT; i++) stars.push({
+    u: Math.random(), v: Math.random() * 0.85, s: Math.random() < 0.12 ? rand(1.4, 2.2) : rand(0.6, 1.3),
+    f: rand(0.8, 3.2), ph: rand(0, Math.PI * 2), c: Math.random() < 0.7 ? 0 : (Math.random() < 0.5 ? 1 : 2),
+  });
+}
+function spawnParticle(p, randomY) {
+  const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 2.6;
+  p.x = Math.cos(a) * r; p.z = Math.sin(a) * r * 0.75;
+  p.y = randomY ? rand(0.6, 6.5) : 0.6;
+  p.vy = rand(0.35, 0.95); p.drift = rand(-0.15, 0.15); p.ph = rand(0, 6.28);
+  p.c = Math.floor(Math.random() * 3); p.size = rand(0.05, 0.11);
+}
+function initParticles() {
+  particles = [];
+  for (let i = 0; i < PART_COUNT; i++) { const p = {}; spawnParticle(p, true); particles.push(p); }
+}
+function updateParticles(s) {
+  for (const p of particles) {
+    p.y += p.vy * s;
+    p.x += Math.sin(state.simT * 0.9 + p.ph) * p.drift * s;
+    if (p.y > 6.5) spawnParticle(p, false);
+  }
+}
+
+// ---------------------------------------------------------------- state
+const state = { paused: false, orbit: true, speed: 1, simT: 0, camAngle: 0.55, gridPhase: 0 };
+function resetState() {
+  state.paused = false; state.orbit = true; state.speed = 1;
+  state.simT = 0; state.camAngle = 0.55; state.gridPhase = 0;
+  initStars(); initParticles(); syncUI();
+}
+
+// ---------------------------------------------------------------- UI
+const $ = id => document.getElementById(id);
+const pauseBtn = $('pauseBtn'), orbitBtn = $('orbitBtn'), resetBtn = $('resetBtn');
+const speedIn = $('speed'), speedVal = $('speedVal');
+function syncUI() {
+  pauseBtn.textContent = state.paused ? 'Play' : 'Pause';
+  orbitBtn.textContent = state.orbit ? 'Orbit ON' : 'Orbit OFF';
+  speedIn.value = state.speed.toFixed(1);
+  speedVal.textContent = state.speed.toFixed(1) + 'x';
+}
+pauseBtn.addEventListener('click', () => { state.paused = !state.paused; syncUI(); });
+orbitBtn.addEventListener('click', () => { state.orbit = !state.orbit; syncUI(); });
+resetBtn.addEventListener('click', resetState);
+speedIn.addEventListener('input', () => {
+  state.speed = Math.min(3, Math.max(0.2, parseFloat(speedIn.value) || 1)); syncUI();
+});
+$('polys').textContent = POLY_COUNT;
+$('parts').textContent = PART_COUNT;
+
+// ---------------------------------------------------------------- drawing helpers
+function drawBackground() {
+  const g = ctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.8);
+  g.addColorStop(0, '#1b1042');
+  g.addColorStop(0.35, '#0e0828');
+  g.addColorStop(0.75, '#050314');
+  g.addColorStop(1, '#020108');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+function drawStars() {
+  const shift = state.camAngle * 0.06;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const st of stars) {
+    const tw = 0.5 + 0.5 * Math.sin(state.simT * st.f + st.ph);
+    const a = 0.15 + 0.75 * tw * tw;
+    const x = (((st.u + shift) % 1) + 1) % 1 * W, y = st.v * H;
+    if (st.s > 1.35) {
+      const sz = st.s * 6 * (0.7 + 0.3 * tw);
+      ctx.globalAlpha = a * 0.8;
+      ctx.drawImage(SPRITES[st.c], x - sz / 2, y - sz / 2, sz, sz);
+    } else {
+      ctx.globalAlpha = a;
+      ctx.fillStyle = st.c === 0 ? '#bfe9ff' : st.c === 1 ? '#ffb8f0' : '#cdb8ff';
+      ctx.fillRect(x, y, st.s, st.s);
+    }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function clipSeg(a, b) { // camera-space segment clip to near plane
+  if (a[2] < NEAR && b[2] < NEAR) return null;
+  if (a[2] < NEAR || b[2] < NEAR) {
+    const t = (NEAR - a[2]) / (b[2] - a[2]);
+    const m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR];
+    if (a[2] < NEAR) a = m; else b = m;
+  }
+  return [projC(a), projC(b)];
+}
+function drawGrid() {
+  const G = 16, STEPS = 8, off = state.gridPhase % 1;
+  ctx.lineWidth = 1;
+  const seg = (x0, z0, x1, z1) => {
+    for (let i = 0; i < STEPS; i++) {
+      const t0 = i / STEPS, t1 = (i + 1) / STEPS;
+      const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0;
+      const bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
+      const mr = Math.hypot((ax + bx) / 2, (az + bz) / 2) / G;
+      if (mr >= 1) continue;
+      const fade = (1 - mr) * (1 - mr);
+      const s = clipSeg(toCam([ax, 0, az]), toCam([bx, 0, bz]));
+      if (!s) continue;
+      ctx.strokeStyle = `rgba(190,70,255,${(0.55 * fade).toFixed(3)})`;
+      ctx.beginPath(); ctx.moveTo(s[0].x, s[0].y); ctx.lineTo(s[1].x, s[1].y); ctx.stroke();
+    }
+  };
+  for (let k = -G; k <= G; k++) {
+    const z = k + off;
+    seg(-G, z, G, z);                 // scrolling cross lines
+    seg(k, -G, k, G);                 // long lines
+  }
+}
+
+// ---------------------------------------------------------------- scene assembly
+const items = [];
+function pushPoly(verts, n, base, edge, center, alphaBoost) {
+  // back-face cull
+  if (dot(n, sub(cam.eye, center)) <= 0) return;
+  const pts = [];
+  let zs = 0;
+  for (const v of verts) { const p = project(v); if (!p) return; pts.push(p); zs += p.z; }
+  const lam = Math.max(0, dot(n, LIGHT));
+  const k = 0.35 + 0.65 * lam;
+  items.push({
+    kind: 0, z: zs / pts.length, pts,
+    fill: `rgb(${(base[0] * k) | 0},${(base[1] * k) | 0},${(base[2] * k) | 0})`,
+    edge: `${edge[0]},${edge[1]},${edge[2]}`, eA: alphaBoost || 0.7,
+  });
+}
+function buildScene() {
+  items.length = 0;
+  const T = state.simT;
+  // static architecture
+  for (const f of staticFaces) {
+    const c = [0, 0, 0];
+    for (const v of f.v) { c[0] += v[0] / 4; c[1] += v[1] / 4; c[2] += v[2] / 4; }
+    pushPoly(f.v, f.n, f.base, f.edge, c, 0.65);
+  }
+  // crystals
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3 + T * 0.4;
+    const ctr = [Math.cos(a) * 2.9, 2.3 + 0.55 * Math.sin(T * 1.3 + i * 1.1), Math.sin(a) * 2.9];
+    const spin = T * 1.6 + i, sc = 0.24;
+    const col = CRYSTAL_COLORS[i];
+    const vs = OCT_V.map(v => { const p = rotY([v[0] * sc, v[1] * sc, v[2] * sc], spin); return [p[0] + ctr[0], p[1] + ctr[1], p[2] + ctr[2]]; });
+    for (const t of OCT_T) {
+      const tv = [vs[t[0]], vs[t[1]], vs[t[2]]];
+      const c = [(tv[0][0] + tv[1][0] + tv[2][0]) / 3, (tv[0][1] + tv[1][1] + tv[2][1]) / 3, (tv[0][2] + tv[1][2] + tv[2][2]) / 3];
+      const n = norm(sub(c, ctr));
+      pushPoly(tv, n, [col[0] * 0.55, col[1] * 0.55, col[2] * 0.55], col, c, 0.85);
+    }
+    const p = project(ctr);
+    if (p) items.push({ kind: 3, z: p.z + 0.35, x: p.x, y: p.y, size: FL * 1.1 / p.z, spr: SPRITES[i % 3], a: 0.45 });
+  }
+  // portal disk
+  const pc = project(PORTAL);
+  if (pc) {
+    const pts = [];
+    let ok = true, maxR = 0;
+    for (let k = 0; k < 48; k++) {
+      const th = k / 48 * Math.PI * 2;
+      const p = project([PORTAL[0] + Math.cos(th) * 1.08, PORTAL[1] + Math.sin(th) * 1.08, PORTAL[2]]);
+      if (!p) { ok = false; break; }
+      pts.push(p); maxR = Math.max(maxR, Math.hypot(p.x - pc.x, p.y - pc.y));
+    }
+    if (ok) items.push({ kind: 1, z: pc.z, pts, cx: pc.x, cy: pc.y, r: maxR });
+  }
+  // counter-rotating rings
+  const rings = [
+    { r: 1.2, rot: T * 0.9, tilt: 0.18 * Math.sin(T * 0.6), col: CYAN, w: 2.2 },
+    { r: 1.0, rot: -T * 1.3, tilt: -0.18 * Math.sin(T * 0.6), col: MAGENTA, w: 1.8 },
+  ];
+  const SEG = 56;
+  for (const rg of rings) {
+    const P = [];
+    for (let k = 0; k <= SEG; k++) {
+      const th = k / SEG * Math.PI * 2;
+      let p = rotZ([Math.cos(th) * rg.r, Math.sin(th) * rg.r, 0], rg.rot);
+      p = rotY(p, rg.tilt);
+      P.push(toCam([p[0] + PORTAL[0], p[1] + PORTAL[1], p[2] + PORTAL[2]]));
+    }
+    for (let k = 0; k < SEG; k++) {
+      const s = clipSeg(P[k], P[k + 1]);
+      if (!s) continue;
+      const dash = Math.pow(0.5 + 0.5 * Math.cos(k / SEG * Math.PI * 2 * 4), 2);
+      items.push({ kind: 2, z: (s[0].z + s[1].z) / 2, a: s[0], b: s[1], col: rg.col, br: 0.3 + 0.7 * dash, w: rg.w });
+    }
+  }
+  // particles
+  for (const p of particles) {
+    const pr = project([p.x, p.y, p.z]);
+    if (!pr) continue;
+    const life = Math.min(1, (p.y - 0.6) / 0.8) * Math.min(1, (6.5 - p.y) / 1.5);
+    const tw = 0.65 + 0.35 * Math.sin(state.simT * 3 + p.ph);
+    items.push({ kind: 3, z: pr.z, x: pr.x, y: pr.y, size: FL * p.size * 2.2 / pr.z, spr: SPRITES[p.c], a: Math.max(0, life) * tw * 0.8 });
+  }
+  items.sort((a, b) => b.z - a.z);
+}
+
+function drawPortal(it) {
+  const T = state.simT;
+  ctx.beginPath();
+  ctx.moveTo(it.pts[0].x, it.pts[0].y);
+  for (let i = 1; i < it.pts.length; i++) ctx.lineTo(it.pts[i].x, it.pts[i].y);
+  ctx.closePath();
+  const g = ctx.createRadialGradient(it.cx, it.cy, 0, it.cx, it.cy, Math.max(1, it.r));
+  g.addColorStop(0, 'rgba(230,250,255,0.9)');
+  g.addColorStop(0.05, 'rgba(120,230,255,0.65)');
+  g.addColorStop(0.22, 'rgba(110,60,230,0.45)');
+  g.addColorStop(0.65, 'rgba(40,12,100,0.55)');
+  g.addColorStop(0.9, 'rgba(120,30,200,0.45)');
+  g.addColorStop(1, 'rgba(0,200,255,0.35)');
+  ctx.fillStyle = g; ctx.fill();
+  // swirling arms (in portal plane)
+  ctx.save();
+  ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (let arm = 0; arm < 3; arm++) {
+    const pts = [];
+    for (let k = 0; k <= 24; k++) {
+      const t = k / 24, rr = 0.08 + t * 0.95, th = arm * 2.094 + t * 3.2 - T * 1.4;
+      const p = project([PORTAL[0] + Math.cos(th) * rr, PORTAL[1] + Math.sin(th) * rr, PORTAL[2]]);
+      if (p) pts.push(p);
+    }
+    if (pts.length < 2) continue;
+    const col = arm % 2 ? '255,80,230' : '0,220,255';
+    for (const [w, a] of [[6, 0.08], [1.6, 0.35]]) {
+      ctx.lineWidth = w; ctx.strokeStyle = `rgba(${col},${a})`;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawItems() {
+  ctx.lineJoin = 'round';
+  for (const it of items) {
+    if (it.kind === 0) {
+      ctx.beginPath();
+      ctx.moveTo(it.pts[0].x, it.pts[0].y);
+      for (let i = 1; i < it.pts.length; i++) ctx.lineTo(it.pts[i].x, it.pts[i].y);
+      ctx.closePath();
+      ctx.fillStyle = it.fill; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = `rgba(${it.edge},${(it.eA * 0.16).toFixed(3)})`; ctx.stroke();
+      ctx.lineWidth = 1.1; ctx.strokeStyle = `rgba(${it.edge},${it.eA})`; ctx.stroke();
+    } else if (it.kind === 1) {
+      drawPortal(it);
+    } else if (it.kind === 2) {
+      const c = it.col.join(',');
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y);
+      ctx.lineWidth = it.w * 3.5; ctx.strokeStyle = `rgba(${c},${(0.12 * it.br).toFixed(3)})`; ctx.stroke();
+      ctx.lineWidth = it.w; ctx.strokeStyle = `rgba(${c},${(0.85 * it.br).toFixed(3)})`; ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    } else if (it.a > 0.01) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(1, it.a);
+      const s = Math.max(2, it.size);
+      ctx.drawImage(it.spr, it.x - s / 2, it.y - s / 2, s, s);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+}
+
+// ---------------------------------------------------------------- loop
+const fpsEl = $('fps');
+let last = performance.now(), fpsAcc = 0, fpsFrames = 0;
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+  last = now;
+  if (!state.paused) {
+    const s = dt * state.speed;
+    state.simT += s;
+    if (state.orbit) {
+      state.camAngle += s * 0.22;
+      state.gridPhase += s * 0.6;
+    }
+    updateParticles(s);
+  }
+  setCamera(state.camAngle);
+  drawBackground();
+  drawStars();
+  drawGrid();
+  buildScene();
+  drawItems();
+
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc >= 0.5) { fpsEl.textContent = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; }
+  requestAnimationFrame(frame);
+}
+resetState();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON PORTAL 3D</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    overflow: hidden;
+    background: #020108;
+  }
+  #c {
+    position: fixed; inset: 0;
+    display: block;
+  }
+  #hud {
+    position: fixed; top: 16px; left: 16px; z-index: 5;
+    padding: 14px 16px; min-width: 220px;
+    background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 14px;
+    color: #d7f6ff;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    box-shadow: 0 0 24px rgba(0,240,255,0.10);
+    user-select: none;
+  }
+  #hud h1 {
+    margin: 0 0 8px; font-size: 15px; font-weight: 600;
+    letter-spacing: 2px; color: #00f0ff;
+    text-shadow: 0 0 10px rgba(0,240,255,0.55);
+  }
+  .stats {
+    display: flex; flex-direction: column; gap: 4px;
+    line-height: 1.4; margin: 10px 0 12px;
+  }
+  .stat {
+    font-size: 12px; color: rgba(255,255,255,0.8);
+    letter-spacing: 2px;
+  }
+  .row { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+  button {
+    cursor: pointer;
+    padding: 6px 12px;
+    font-size: 12px; letter-spacing: 1px;
+    color: #eaffff;
+    background: rgba(0,240,255,0.08);
+    border: 1px solid rgba(0,240,255,0.45);
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(0,240,255,0.15) inset, 0 0 8px rgba(0,240,255,0.12);
+  }
+  button:hover { background: rgba(0,240,255,0.16); }
+  #btnOrbit { border-color: rgba(255,43,214,0.45); background: rgba(255,43,214,0.08); box-shadow: 0 0 10px rgba(255,43,214,0.15) inset, 0 0 8px rgba(255,43,214,0.12); }
+  #btnReset { border-color: rgba(138,92,255,0.5); background: rgba(138,92,255,0.10); }
+  label { font-size: 12px; color: #c9b8ff; letter-spacing: 1px; }
+  #speed { width: 120px; accent-color: #00f0ff; }
+  #speedVal { font-size: 12px; color: #00f0ff; min-width: 28px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <h1>NEON PORTAL 3D</h1>
+  <div class="stats">
+    <div class="stat" id="fpsLine">FPS: 0</div>
+    <div class="stat" id="polysLine">POLYS: 0</div>
+    <div class="stat" id="partsLine">PARTS: 0</div>
+  </div>
+  <div class="row">
+    <button id="btnPause">Pause</button>
+    <button id="btnOrbit">Orbit ON</button>
+    <button id="btnReset">Reset</button>
+  </div>
+  <div class="row">
+    <label for="speed">Speed</label>
+    <input type="range" id="speed" min="0.2" max="3.0" step="0.1" value="1.0">
+    <span id="speedVal">1.0</span>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var TAU = Math.PI * 2;
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+  var bgGrad = null;
+
+  function resize() {
+    DPR = window.devicePixelRatio || 1;
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.max(1, Math.round(W * DPR));
+    canvas.height = Math.max(1, Math.round(H * DPR));
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    bgGrad = null;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------- palette ----------
+  var CYAN = [0, 240, 255];
+  var MAGENTA = [255, 43, 214];
+  var VIOLET = [138, 92, 255];
+
+  // ---------- pre-rendered glow sprites (no shadowBlur per shape) ----------
+  function makeGlow(r, g, b) {
+    var size = 64;
+    var cv = document.createElement('canvas');
+    cv.width = size; cv.height = size;
+    var c2 = cv.getContext('2d');
+    var grad = c2.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.9)');
+    grad.addColorStop(0.35, 'rgba(' + r + ',' + g + ',' + b + ',0.35)');
+    grad.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+    c2.fillStyle = grad;
+    c2.fillRect(0, 0, size, size);
+    return cv;
+  }
+  var glowSprites = {};
+  function glowFor(col) {
+    var key = col[0] + '_' + col[1] + '_' + col[2];
+    if (!glowSprites[key]) glowSprites[key] = makeGlow(col[0], col[1], col[2]);
+    return glowSprites[key];
+  }
+
+  // ---------- vec math ----------
+  function v3(x, y, z) { return { x: x, y: y, z: z }; }
+  function sub(a, b) { return v3(a.x - b.x, a.y - b.y, a.z - b.z); }
+  function cross(a, b) {
+    return v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+  }
+  function dot(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+  function norm(a) {
+    var l = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z) || 1;
+    return v3(a.x / l, a.y / l, a.z / l);
+  }
+
+  // ---------- camera / projection ----------
+  var FOV = Math.PI / 3;
+  var focal = 1;
+  var camEye = v3(0, 0, 0);
+  var camR = v3(1, 0, 0);
+  var camU = v3(0, 1, 0);
+  var camF = v3(0, 0, 1);
+
+  function setCamera(eye, target) {
+    camEye = eye;
+    camF = norm(sub(target, eye));
+    camR = norm(cross(camF, v3(0, 1, 0)));
+    camU = cross(camR, camF);
+    focal = (H / 2) / Math.tan(FOV / 2);
+  }
+  function camCS(p) {
+    var d = sub(p, camEye);
+    return { x: dot(d, camR), y: dot(d, camU), z: dot(d, camF) };
+  }
+  function projCS(c) {
+    var s = focal / c.z;
+    return { x: W / 2 + c.x * s, y: H / 2 - c.y * s };
+  }
+  function project(p) {
+    var c = camCS(p);
+    if (c.z <= 0.15) return null;
+    return projCS(c);
+  }
+  function clipSeg(a, b) {
+    var NEAR = 0.15;
+    var A = camCS(a), B = camCS(b);
+    if (A.z < NEAR && B.z < NEAR) return null;
+    if (A.z < NEAR) {
+      var t = (NEAR - A.z) / (B.z - A.z);
+      A = { x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t, z: NEAR };
+    } else if (B.z < NEAR) {
+      var t2 = (NEAR - B.z) / (A.z - B.z);
+      B = { x: B.x + (A.x - B.x) * t2, y: B.y + (A.y - B.y) * t2, z: NEAR };
+    }
+    return [projCS(A), projCS(B)];
+  }
+
+  // ---------- face list (painter's sort) ----------
+  var LIGHT = norm(v3(-0.5, 0.9, 0.4));
+  var faces = [];
+
+  function addFace(pts, color, glow) {
+    var n = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
+    var cx = 0, cy = 0, cz = 0;
+    for (var i = 0; i < pts.length; i++) { cx += pts[i].x; cy += pts[i].y; cz += pts[i].z; }
+    cx /= pts.length; cy /= pts.length; cz /= pts.length;
+    if (dot(n, v3(cx - camEye.x, cy - camEye.y, cz - camEye.z)) >= 0) return; // back-face cull
+    var proj = [];
+    for (var j = 0; j < pts.length; j++) {
+      var p = project(pts[j]);
+      if (!p) return;
+      proj.push(p);
+    }
+    var shade = 0.30 + 0.70 * Math.max(0, dot(n, LIGHT));
+    faces.push({ proj: proj, color: color, shade: shade, glow: glow });
+  }
+
+  function drawFaces() {
+    faces.sort(function (a, b) {
+      var za = 0, zb = 0;
+      for (var i = 0; i < a.proj.length; i++) za += a.proj[i].z;
+      for (var j = 0; j < b.proj.length; j++) zb += b.proj[j].z;
+      return zb - za; // farthest first (painter's algorithm)
+    });
+    for (var f = 0; f < faces.length; f++) {
+      var face = faces[f];
+      var c = face.color, s = face.shade;
+      ctx.beginPath();
+      ctx.moveTo(face.proj[0].x, face.proj[0].y);
+      for (var i = 1; i < face.proj.length; i++) ctx.lineTo(face.proj[i].x, face.proj[i].y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(' + Math.round(c[0] * s) + ',' + Math.round(c[1] * s) + ',' + Math.round(c[2] * s) + ',0.92)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',0.95)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    faces.length = 0;
+  }
+
+  // ---------- boxes (6 boxes = 36 faces) ----------
+  function addBox(cx, cy, cz, sx, sy, sz, color) {
+    var x0 = cx - sx / 2, x1 = cx + sx / 2;
+    var y0 = cy - sy / 2, y1 = cy + sy / 2;
+    var z0 = cz - sz / 2, z1 = cz + sz / 2;
+    addFace([v3(x0, y0, z0), v3(x0, y1, z0), v3(x1, y1, z0), v3(x1, y0, z0)], color, 10); // -z
+    addFace([v3(x0, y0, z1), v3(x1, y0, z1), v3(x1, y1, z1), v3(x0, y1, z1)], color, 10); // +z
+    addFace([v3(x0, y0, z0), v3(x0, y0, z1), v3(x0, y1, z1), v3(x0, y1, z0)], color, 10); // -x
+    addFace([v3(x1, y0, z1), v3(x1, y0, z0), v3(x1, y1, z0), v3(x1, y1, z1)], color, 10); // +x
+    addFace([v3(x0, y0, z0), v3(x1, y0, z0), v3(x1, y0, z1), v3(x0, y0, z1)], color, 10); // -y
+    addFace([v3(x0, y1, z1), v3(x1, y1, z1), v3(x1, y1, z0), v3(x0, y1, z0)], color, 10); // +y
+  }
+
+  // ---------- octahedra (6 crystals x 8 tris = 48) ----------
+  function addOcta(center, r, rot, color) {
+    var top = v3(center.x, center.y + r, center.z);
+    var bot = v3(center.x, center.y - r, center.z);
+    var eq = [];
+    for (var i = 0; i < 4; i++) {
+      var a = rot + i * Math.PI / 2;
+      eq.push(v3(center.x + r * Math.cos(a), center.y, center.z + r * Math.sin(a)));
+    }
+    for (var k = 0; k < 4; k++) {
+      addFace([top, eq[(k + 1) % 4], eq[k]], color, 12);
+      addFace([bot, eq[k], eq[(k + 1) % 4]], color, 12);
+    }
+  }
+
+  // ---------- scene data ----------
+  var INIT_CAM = 0.65;
+  var stars = [];
+  for (var i = 0; i < 180; i++) {
+    var big = i % 10 === 0; // ~10% of stars are larger, tinted cyan/magenta
+    stars.push({
+      nx: Math.random(), ny: Math.random(),
+      r: big ? 1.6 + Math.random() * 1.0 : 0.5 + Math.random() * 1.2,
+      base: 0.35 + Math.random() * 0.65,
+      tw: 1.5 + Math.random() * 3.5,
+      ph: Math.random() * TAU,
+      col: big ? (i % 20 === 0 ? CYAN : MAGENTA) : (i % 3 === 0 ? CYAN : (i % 3 === 1 ? MAGENTA : [200, 220, 255]))
+    });
+  }
+  var particles = [];
+  for (var j = 0; j < 110; j++) {
+    particles.push({
+      bx: (Math.random() - 0.5) * 7,
+      bz: (Math.random() - 0.5) * 5,
+      y0: Math.random() * 6,
+      rise: 0.5 + Math.random() * 0.9,
+      ph: Math.random() * TAU,
+      col: j % 2 === 0 ? CYAN : MAGENTA
+    });
+  }
+
+  var app = window.app = {
+    paused: false,
+    orbit: true,
+    speed: 1,
+    time: 0,
+    camAngle: INIT_CAM,
+    gridOffset: 0,
+    ring1Angle: 0,
+    ring2Angle: 0,
+    stars: stars,
+    particles: particles,
+    boxFaces: 36,
+    crystalTris: 48
+  };
+
+  var PORTAL = v3(0, 2.7, 0);
+
+  // ---------- drawing pieces ----------
+  function drawBackground() {
+    if (!bgGrad) {
+      bgGrad = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
+      bgGrad.addColorStop(0, '#12082a');
+      bgGrad.addColorStop(1, '#020108');
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawStars(t) {
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var a = (0.15 + 0.85 * (0.5 + 0.5 * Math.sin(t * s.tw + s.ph))) * s.base;
+      var spr = glowFor(s.col);
+      var d = s.r * 6;
+      ctx.globalAlpha = a * 0.8;
+      ctx.drawImage(spr, s.nx * W - d / 2, s.ny * H - d / 2, d, d);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  var SP = 1.2, EXT = 12;
+  function drawGrid() {
+    var off = ((app.gridOffset % SP) + SP) % SP;
+    ctx.lineWidth = 1;
+    for (var k = -10; k <= 10; k++) {
+      var z = k * SP + off;
+      var seg = clipSeg(v3(-EXT, 0, z), v3(EXT, 0, z));
+      if (!seg) continue;
+      var mid = v3(0, 0, z);
+      var d = Math.sqrt((mid.x - camEye.x) * (mid.x - camEye.x) + (mid.z - camEye.z) * (mid.z - camEye.z));
+      var a = Math.max(0.08, 0.55 - d / (EXT * 2.6));
+      ctx.beginPath();
+      ctx.moveTo(seg[0].x, seg[0].y);
+      ctx.lineTo(seg[1].x, seg[1].y);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,240,255,' + (a * 0.25).toFixed(3) + ')';
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(0,240,255,' + a.toFixed(3) + ')';
+      ctx.stroke();
+    }
+    for (var m = -10; m <= 10; m++) {
+      var x = m * SP;
+      var seg2 = clipSeg(v3(x, 0, -EXT), v3(x, 0, EXT));
+      if (!seg2) continue;
+      var d2 = Math.abs(x - camEye.x);
+      var a2 = Math.max(0.08, 0.45 - d2 / (EXT * 2.8));
+      ctx.beginPath();
+      ctx.moveTo(seg2[0].x, seg2[0].y);
+      ctx.lineTo(seg2[1].x, seg2[1].y);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(138,92,255,' + (a2 * 0.25).toFixed(3) + ')';
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(138,92,255,' + a2.toFixed(3) + ')';
+      ctx.stroke();
+    }
+  }
+
+  var portalGrad = null, portalGradR = 0;
+  function drawPortal(t) {
+    var pc = project(PORTAL);
+    if (!pc) return;
+    var scale = focal / camCS(PORTAL).z;
+    var R = 1.55 * scale;
+    if (!portalGrad || portalGradR !== R) {
+      portalGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+      portalGrad.addColorStop(0, 'rgba(0,240,255,0.35)');
+      portalGrad.addColorStop(0.55, 'rgba(138,92,255,0.20)');
+      portalGrad.addColorStop(1, 'rgba(138,92,255,0.10)');
+      portalGradR = R;
+    }
+    ctx.save();
+    ctx.translate(pc.x, pc.y);
+    ctx.fillStyle = portalGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    // low-alpha magenta halo ring around the disc
+    ctx.strokeStyle = 'rgba(255,43,214,0.18)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(pc.x, pc.y, R * 0.92, 0, TAU);
+    ctx.stroke();
+    // small cyan core highlight (single shadowBlur per frame, palette cyan, <=6px)
+    ctx.fillStyle = 'rgba(0,240,255,0.8)';
+    ctx.shadowColor = 'rgba(0,240,255,0.9)';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(pc.x, pc.y, Math.min(6, Math.max(2, R * 0.08)), 0, TAU);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    drawRing(1.9, app.ring1Angle, 0.55, CYAN);
+    drawRing(2.15, app.ring2Angle, -0.95, MAGENTA);
+  }
+
+  function drawRing(radius, angle, tilt, color) {
+    var steps = 48;
+    ctx.beginPath();
+    var started = false;
+    for (var i = 0; i <= steps; i++) {
+      var th = angle + (i / steps) * TAU;
+      var p = v3(
+        PORTAL.x + radius * Math.cos(th),
+        PORTAL.y + radius * Math.sin(th) * Math.cos(tilt),
+        PORTAL.z + radius * Math.sin(th) * Math.sin(tilt)
+      );
+      var pr = project(p);
+      if (!pr) { started = false; continue; }
+      if (!started) { ctx.moveTo(pr.x, pr.y); started = true; }
+      else ctx.lineTo(pr.x, pr.y);
+    }
+    // soft halo pass + bright core pass (no shadowBlur)
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',0.15)';
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',0.8)';
+    ctx.stroke();
+  }
+
+  function drawParticles(t) {
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      var y = (p.y0 + t * p.rise) % 6;
+      var x = p.bx + 0.3 * Math.sin(t * 0.8 + p.ph);
+      var z = p.bz + 0.3 * Math.cos(t * 0.7 + p.ph);
+      var pr = project(v3(x, y, z));
+      if (!pr) continue;
+      var sc = focal / camCS(v3(x, y, z)).z;
+      var r = Math.max(0.8, 0.05 * sc);
+      var spr = glowFor(p.col);
+      var d = r * 6;
+      ctx.globalAlpha = 0.8;
+      ctx.drawImage(spr, pr.x - d / 2, pr.y - d / 2, d, d);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- HUD ----------
+  var fpsLine = document.getElementById('fpsLine');
+  var polysLine = document.getElementById('polysLine');
+  var partsLine = document.getElementById('partsLine');
+  var btnPause = document.getElementById('btnPause');
+  var btnOrbit = document.getElementById('btnOrbit');
+  var btnReset = document.getElementById('btnReset');
+  var speedInput = document.getElementById('speed');
+  var speedVal = document.getElementById('speedVal');
+  var fpsAvg = 0;
+
+  btnPause.addEventListener('click', function () {
+    app.paused = !app.paused;
+    btnPause.textContent = app.paused ? 'Play' : 'Pause';
+  });
+  btnOrbit.addEventListener('click', function () {
+    app.orbit = !app.orbit;
+    btnOrbit.textContent = app.orbit ? 'Orbit ON' : 'Orbit OFF';
+  });
+  btnReset.addEventListener('click', function () {
+    app.paused = false;
+    app.orbit = true;
+    app.speed = 1;
+    app.time = 0;
+    app.camAngle = INIT_CAM;
+    app.gridOffset = 0;
+    app.ring1Angle = 0;
+    app.ring2Angle = 0;
+    speedInput.value = '1';
+    speedVal.textContent = '1.0';
+    btnPause.textContent = 'Pause';
+    btnOrbit.textContent = 'Orbit ON';
+  });
+  speedInput.addEventListener('input', function () {
+    app.speed = Number(speedInput.value);
+    speedVal.textContent = app.speed.toFixed(1);
+  });
+
+  // ---------- main loop (single simulation clock) ----------
+  var last = null;
+  function frame(now) {
+    if (last === null) last = now;
+    var realDt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    var dt = app.paused ? 0 : realDt * app.speed;
+
+    app.time += dt;
+    if (app.orbit) {
+      app.camAngle += dt * 0.25;
+      app.gridOffset += dt * 1.5;
+    }
+    app.ring1Angle += dt * 1.4;
+    app.ring2Angle -= dt * 1.0;
+
+    if (realDt > 0) {
+      var inst = 1 / realDt;
+      fpsAvg = fpsAvg === 0 ? inst : fpsAvg * 0.9 + inst * 0.1;
+    }
+
+    // camera orbit
+    var R = 9, eyeH = 4.6;
+    var eye = v3(R * Math.cos(app.camAngle), eyeH, R * Math.sin(app.camAngle));
+    setCamera(eye, v3(0, 2.6, 0));
+
+    drawBackground();
+    drawStars(app.time);
+    drawGrid();
+
+    // structure: two-tier platform, twin pillars, lintel, crown cap (6 boxes)
+    addBox(0, 0.25, 0, 7, 0.5, 4, VIOLET);
+    addBox(0, 0.75, 0, 5.5, 0.5, 3, VIOLET);
+    addBox(-2.2, 2.75, 0, 0.7, 3.5, 0.7, CYAN);
+    addBox(2.2, 2.75, 0, 0.7, 3.5, 0.7, CYAN);
+    addBox(0, 4.75, 0, 5.6, 0.6, 0.9, MAGENTA);
+    addBox(0, 5.35, 0, 2.2, 0.6, 1.2, VIOLET);
+
+    // six orbiting crystals
+    for (var i = 0; i < 6; i++) {
+      var a = app.time * 0.55 + i * TAU / 6;
+      var c = v3(
+        4.2 * Math.cos(a),
+        2.7 + 0.9 * Math.sin(app.time * 0.9 + i * 1.3),
+        4.2 * Math.sin(a)
+      );
+      addOcta(c, 0.35, app.time * 1.3 + i, i % 2 === 0 ? CYAN : MAGENTA);
+    }
+
+    drawFaces();
+    drawPortal(app.time);
+    drawParticles(app.time);
+
+    fpsLine.textContent = 'FPS: ' + Math.round(fpsAvg);
+    polysLine.textContent = 'POLYS: ' + (36 + 48);
+    partsLine.textContent = 'PARTS: ' + particles.length;
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

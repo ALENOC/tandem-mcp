@@ -90,18 +90,19 @@ Modulo & Compito\\
 
 \section{Risparmio misurato}
 Con Opus 5.5 come orchestratore e il profilo autonomo (benchmark 4.4.0, cinque compiti, tre coppie ciascuno, 15
-tentativi per braccio), il braccio diretto ha ottenuto 14/15 risultati nel budget e Tandem 15/15. Tandem ha ridotto
-la spesa cloud totale del 49\% e il costo cloud per successo del 53\% (\$0,136 contro \$0,288), con il 69\% di token
-di output in meno. I compiti medi e grandi hanno risparmiato dal 42\% al 66\% per successo; la correzione di 5 righe
-costa il 42\% in più e resta diretta. Il tempo mediano di Tandem è stato da 2,7 a 18 min sui compiti medi e grandi,
-contro 48 s a 1,9 min del diretto; i 15 tentativi Tandem hanno richiesto 114 min, quelli diretti 15 min. Il
-fallimento del braccio diretto è una pagina orbitale il cui interruttore delle scie cambia troppi pochi pixel per il
-valutatore. I primi tre compiti sono stati eseguiti con Tandem 4.3.0 e un modello locale solo testo. I compiti orbitale
-e portale sono stati rieseguiti con la visione su Tandem 4.4.0, dove il modello locale guarda anche lo screenshot
-dal vivo e rimanda le correzioni. Quella revisione non ha mai promosso una pagina, ha trovato difetti reali che i
-controlli non vedono (e ha fatto anche affermazioni false) e costa solo tempo locale. Il diretto è ancora più ricco
-sulla coppia 1 dell'orbitale. Tre correzioni (budget del 502 di Strata, click su un punto in \code{tandem:ui_test},
-nota nella ricevuta) sono arrivate dopo la prova. Modello locale: Qwen4 35B A3B
+tentativi per braccio), il braccio diretto ha ottenuto 15/15 risultati nel budget e Tandem 14/15. Tandem ha ridotto
+la spesa cloud totale del 55\% e il costo cloud per successo del 52\% (\$0,144 contro \$0,302), con il 73\% di token
+di output in meno. I compiti medi e grandi hanno risparmiato dal 31\% al 72\% per successo; la correzione di 5 righe
+costa il 42\% in più e resta diretta. Il tempo mediano di Tandem è stato da 2,7 a 26 min sui compiti medi e grandi,
+contro 48 s a 3,2 min del diretto; i 15 tentativi Tandem hanno richiesto 128 min, quelli diretti 18 min. Il
+fallimento di Tandem è una pagina orbitale che aggiorna il pannello 4 volte al secondo, letto dal valutatore troppo
+presto dopo un click; la pagina passa se controllata da sola. I primi tre compiti sono stati eseguiti con Tandem 4.3.0
+e un modello locale solo testo. I compiti orbitale e portale sono stati eseguiti con la visione su Tandem 4.4.0: il
+modello locale guarda lo screenshot dal vivo e rimanda le correzioni senza costo cloud, e Opus può rispondere allo
+screenshot allegato con un breve suggerimento di rifinitura (uno su cinque lavori accettati, circa \$0,04); una
+rifinitura fallita rimette la versione accettata. La stessa revisione vale per qualsiasi output grafico indicato in
+\code{preview_images}, come il render di un modello 3D. Il diretto è ancora più ricco sull'orbitale; sul portale
+Tandem è più deciso. Modello locale: Qwen4 35B A3B
 (\code{qwen4-35b-a3b-gsq-rco-iq3_xxs}) su Strata con contesto di 262.144 token, su GPU AMD Radeon RX 6800 serie
 (16 GB). Dettagli: \code{docs/BENCHMARKS.md} e \url{https://alenoc.github.io/tandem-mcp/}.
 

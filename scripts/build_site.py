@@ -19,10 +19,10 @@ DEFAULT_REPORT = BENCH / "REEVAL_STRATA.json"
 RUNS = BENCH / "runs"
 # the pages shown live on the site, the same attempts as the GIFs
 DEFAULT_DEMOS = {
-    "orbital/direct": "20261211-083753_strata_qwen4_vision/workspaces/gen_orbital__p1__direct",
-    "orbital/tandem": "20261211-083753_strata_qwen4_vision/workspaces/gen_orbital__p1__tandem",
-    "portal/direct": "20261211-083753_strata_qwen4_vision/workspaces/gen_portal_spec__p1__direct",
-    "portal/tandem": "20261211-083753_strata_qwen4_vision/workspaces/gen_portal_spec__p1__tandem",
+    "orbital/direct": "20261211-154354_strata_qwen4_polish/workspaces/gen_orbital__p1__direct",
+    "orbital/tandem": "20261211-154354_strata_qwen4_polish/workspaces/gen_orbital__p1__tandem",
+    "portal/direct": "20261211-154354_strata_qwen4_polish/workspaces/gen_portal_spec__p1__direct",
+    "portal/tandem": "20261211-154354_strata_qwen4_polish/workspaces/gen_portal_spec__p1__tandem",
 }
 BUDGETS = {"py_discount": 900, "py_cron": 2400, "web_boids": 2400, "gen_orbital": 2400, "gen_portal_spec": 4200}
 

@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Portal 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05030c; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #hud {
+    position: fixed; top: 16px; left: 16px; z-index: 2;
+    padding: 14px 16px 12px; min-width: 250px;
+    font: 12px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; color: #dfe8ff;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 14px;
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
+    user-select: none;
+  }
+  #hud h1 {
+    margin: 0 0 6px; font-size: 15px; letter-spacing: 3px; font-weight: 700;
+    background: linear-gradient(90deg, #5ff2ff, #c77dff 55%, #ff5ccf);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  #stats { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: #9fb4d8; margin-bottom: 10px; }
+  #stats b { color: #7ff6ff; font-weight: 600; }
+  .row { display: flex; gap: 6px; margin-bottom: 10px; }
+  button {
+    flex: 1; padding: 6px 8px; cursor: pointer;
+    font: 600 11px "Segoe UI", system-ui, sans-serif; letter-spacing: .5px; color: #e9f0ff;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(140,200,255,0.25); border-radius: 8px;
+    transition: background .15s, border-color .15s;
+  }
+  button:hover { background: rgba(120,200,255,0.14); border-color: rgba(120,220,255,0.5); }
+  button.off { color: #ffb3e6; border-color: rgba(255,92,207,0.4); }
+  .slider { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #9fb4d8; }
+  .slider input { flex: 1; accent-color: #b46cff; }
+  #speedVal { font-family: ui-monospace, Menlo, Consolas, monospace; color: #7ff6ff; width: 34px; text-align: right; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <h1>NEON PORTAL 3D</h1>
+  <div id="stats">FPS <b id="fps">0</b> &nbsp; POLYS <b id="polys">0</b> &nbsp; PARTS <b id="parts">0</b></div>
+  <div class="row">
+    <button id="pauseBtn">Pause</button>
+    <button id="orbitBtn">Orbit ON</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+  <label class="slider">Speed
+    <input id="speed" type="range" min="0.2" max="3.0" step="0.1" value="1.0">
+    <span id="speedVal">1.0x</span>
+  </label>
+</div>
+<script>
+(() => {
+'use strict';
+// ------------------------------------------------------------------ setup
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, FL = 600, bgGrad = null;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  FL = Math.min(W, H) * 1.15;
+  bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.45, 0, W * 0.5, H * 0.45, Math.hypot(W, H) * 0.6);
+  bgGrad.addColorStop(0, '#1d0f3a');
+  bgGrad.addColorStop(0.45, '#0d0822');
+  bgGrad.addColorStop(1, '#030209');
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ------------------------------------------------------------------ math
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const centroid = pts => { let x = 0, y = 0, z = 0; for (const p of pts) { x += p[0]; y += p[1]; z += p[2]; } const n = pts.length; return [x / n, y / n, z / n]; };
+
+// ------------------------------------------------------------------ camera
+const NEAR = 0.2;
+const cam = { eye: [0, 0, 0], r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] };
+function setCamera(angle) {
+  const R = 11.5;
+  const eye = [Math.sin(angle) * R, 4.1 + Math.sin(angle * 0.7) * 0.5, Math.cos(angle) * R];
+  const target = [0, 2.3, 0];
+  const f = norm(sub(target, eye));
+  const r = norm(cross(f, [0, 1, 0]));
+  const u = cross(r, f);
+  cam.eye = eye; cam.f = f; cam.r = r; cam.u = u;
+}
+function toCam(p) {
+  const d = sub(p, cam.eye);
+  return [dot(d, cam.r), dot(d, cam.u), dot(d, cam.f)];
+}
+function projC(c) { return [W * 0.5 + c[0] * FL / c[2], H * 0.52 - c[1] * FL / c[2], c[2]]; }
+function project(p) { const c = toCam(p); return c[2] < NEAR ? null : projC(c); }
+
+// ------------------------------------------------------------------ sprites (soft glows, tiny bright cores)
+function makeSprite(r, g, b) {
+  const s = 64, c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d');
+  const gr = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,0.85)');
+  gr.addColorStop(0.08, `rgba(${r},${g},${b},0.75)`);
+  gr.addColorStop(0.3, `rgba(${r},${g},${b},0.22)`);
+  gr.addColorStop(0.65, `rgba(${r},${g},${b},0.05)`);
+  gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  x.fillStyle = gr; x.fillRect(0, 0, s, s);
+  return c;
+}
+const SPR = {
+  cyan: makeSprite(80, 230, 255),
+  magenta: makeSprite(255, 80, 210),
+  violet: makeSprite(170, 100, 255),
+  amber: makeSprite(255, 190, 90),
+};
+
+// ------------------------------------------------------------------ scene: boxes (6 boxes x 6 faces = 36)
+function box(cx, cy, cz, sx, sy, sz, base, edge) {
+  const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+  const v = (x, y, z) => [cx + x * hx, cy + y * hy, cz + z * hz];
+  const F = [
+    { n: [1, 0, 0],  p: [v(1, -1, -1), v(1, 1, -1), v(1, 1, 1), v(1, -1, 1)] },
+    { n: [-1, 0, 0], p: [v(-1, -1, 1), v(-1, 1, 1), v(-1, 1, -1), v(-1, -1, -1)] },
+    { n: [0, 1, 0],  p: [v(-1, 1, -1), v(-1, 1, 1), v(1, 1, 1), v(1, 1, -1)] },
+    { n: [0, -1, 0], p: [v(-1, -1, 1), v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1)] },
+    { n: [0, 0, 1],  p: [v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1)] },
+    { n: [0, 0, -1], p: [v(1, -1, -1), v(-1, -1, -1), v(-1, 1, -1), v(1, 1, -1)] },
+  ];
+  return F.map(f => ({ ...f, c: centroid(f.p), base, edge }));
+}
+const PORTAL = [0, 2.5, 0];
+const baseFaces = [
+  ...box(0, 0.2, 0, 6.0, 0.4, 4.0, [22, 18, 48], [90, 220, 255]),     // platform tier 1
+  ...box(0, 0.55, 0, 4.4, 0.3, 2.8, [30, 22, 62], [190, 110, 255]),   // platform tier 2
+];
+const structFaces = [
+  ...box(-1.65, 2.5, 0, 0.5, 3.6, 0.55, [28, 20, 58], [255, 90, 210]), // left pillar
+  ...box( 1.65, 2.5, 0, 0.5, 3.6, 0.55, [28, 20, 58], [255, 90, 210]), // right pillar
+  ...box(0, 4.5, 0, 4.3, 0.4, 0.75, [26, 20, 56], [90, 220, 255]),     // lintel
+  ...box(0, 4.9, 0, 1.6, 0.4, 0.9, [34, 22, 66], [255, 190, 90]),      // crown cap
+];
+const BOX_FACES = baseFaces.length + structFaces.length; // 36
+
+// ------------------------------------------------------------------ crystals (6 octahedra x 8 = 48)
+const OCT_V = [[1, 0, 0], [-1, 0, 0], [0, 1.45, 0], [0, -1.45, 0], [0, 0, 1], [0, 0, -1]];
+const OCT_F = [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [0, 4, 3], [4, 1, 3], [1, 5, 3], [5, 0, 3]];
+const CRYSTAL_COLORS = [
+  { rgb: [80, 230, 255], spr: 'cyan' }, { rgb: [255, 80, 210], spr: 'magenta' }, { rgb: [255, 190, 90], spr: 'amber' },
+];
+const crystals = Array.from({ length: 6 }, (_, i) => ({
+  phase: i / 6 * Math.PI * 2, bob: i * 1.3, spin: 0.8 + (i % 3) * 0.35, col: CRYSTAL_COLORS[i % 3],
+}));
+
+// ------------------------------------------------------------------ stars & particles
+const STAR_COUNT = 180, PART_COUNT = 110;
+const stars = Array.from({ length: STAR_COUNT }, () => {
+  const th = Math.random() * Math.PI * 2;
+  const y = -0.05 + Math.random() * 0.95;
+  const rr = Math.sqrt(1 - y * y);
+  const hue = Math.random();
+  return {
+    p: [Math.cos(th) * rr * 90, y * 90, Math.sin(th) * rr * 90],
+    size: 0.5 + Math.random() * 1.2, rate: 0.8 + Math.random() * 2.6, ph: Math.random() * 6.283,
+    col: hue < 0.6 ? '210,225,255' : hue < 0.8 ? '140,230,255' : '255,170,235',
+  };
+});
+const PART_SPR = ['cyan', 'magenta', 'violet'];
+let particles = [];
+function spawn(p, randomY) {
+  p.x = (Math.random() * 2 - 1) * 2.1;
+  p.z = (Math.random() * 2 - 1) * 1.3;
+  p.y = randomY ? 0.75 + Math.random() * 5.8 : 0.75;
+  p.vy = 0.35 + Math.random() * 0.7;
+  p.ph = Math.random() * 6.283;
+  p.size = 0.09 + Math.random() * 0.12;
+  p.spr = PART_SPR[(Math.random() * 3) | 0];
+  return p;
+}
+function initParticles() { particles = Array.from({ length: PART_COUNT }, () => spawn({}, true)); }
+initParticles();
+
+// ------------------------------------------------------------------ state
+const CAM0 = 0.55;
+const state = { paused: false, orbit: true, speed: 1, t: 0, cam: CAM0, grid: 0 };
+
+// ------------------------------------------------------------------ drawing helpers
+const LIGHT = norm([0.45, 0.85, 0.35]);
+function shadeFace(f) {
+  const diff = Math.max(0, dot(f.n, LIGHT));
+  const toP = sub(PORTAL, f.c);
+  const d = Math.hypot(toP[0], toP[1], toP[2]);
+  const pg = Math.max(0, dot(f.n, norm(toP))) * 0.55 / (1 + d * d * 0.3);
+  const l = 0.45 + 0.75 * diff;
+  const r = Math.min(255, f.base[0] * l + pg * 120 + f.edge[0] * 0.04);
+  const g = Math.min(255, f.base[1] * l + pg * 40 + f.edge[1] * 0.04);
+  const b = Math.min(255, f.base[2] * l + pg * 200 + f.edge[2] * 0.04);
+  return `rgb(${r | 0},${g | 0},${b | 0})`;
+}
+function polyPath(sp) {
+  ctx.beginPath(); ctx.moveTo(sp[0][0], sp[0][1]);
+  for (let i = 1; i < sp.length; i++) ctx.lineTo(sp[i][0], sp[i][1]);
+  ctx.closePath();
+}
+function glowStroke(rgb, alpha, width) {
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${0.10 * alpha})`; ctx.lineWidth = width * 4; ctx.stroke();
+  ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${0.75 * alpha})`; ctx.lineWidth = width; ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
+}
+// returns projected polygon or null if culled/clipped
+function prepFace(pts, n, c) {
+  if (dot(n, sub(cam.eye, c)) <= 0) return null;
+  const sp = [];
+  for (const p of pts) { const q = project(p); if (!q) return null; sp.push(q); }
+  return sp;
+}
+function drawSprite(name, p, worldSize, alpha) {
+  const q = project(p); if (!q) return;
+  const s = worldSize * FL / q[2];
+  if (s < 0.5) return;
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(SPR[name], q[0] - s, q[1] - s, s * 2, s * 2);
+  ctx.globalAlpha = 1;
+}
+
+// ------------------------------------------------------------------ grid floor
+const GRID_N = 20;
+const gridBuckets = 8;
+function drawGrid(scroll) {
+  const off = scroll % 1;
+  const paths = [[], []].map(() => Array.from({ length: gridBuckets }, () => new Path2D()));
+  const addSeg = (a, b, kind) => {
+    const mid = [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2];
+    const dist = Math.hypot(mid[0], mid[2]);
+    let fade = 1 - dist / GRID_N; if (fade <= 0) return;
+    fade = fade * fade;
+    let ca = toCam(a), cb = toCam(b);
+    if (ca[2] < NEAR && cb[2] < NEAR) return;
+    if (ca[2] < NEAR || cb[2] < NEAR) {
+      const t = (NEAR - ca[2]) / (cb[2] - ca[2]);
+      const ci = [ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, NEAR];
+      if (ca[2] < NEAR) ca = ci; else cb = ci;
+    }
+    const pa = projC(ca), pb = projC(cb);
+    const bi = Math.min(gridBuckets - 1, (fade * gridBuckets) | 0);
+    const path = paths[kind][bi];
+    path.moveTo(pa[0], pa[1]); path.lineTo(pb[0], pb[1]);
+  };
+  for (let i = -GRID_N; i <= GRID_N; i++) {
+    for (let j = -GRID_N; j < GRID_N; j++) {
+      // lines running along z (fixed x), shifted along z by scroll
+      addSeg([i, 0, j + off], [i, 0, j + 1 + off], 0);
+      // lines running along x (fixed z = i + off)
+      addSeg([j, 0, i + off], [j + 1, 0, i + off], 1);
+    }
+  }
+  const cols = ['70,210,255', '200,90,255'];
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 2; k++) {
+    for (let b = 0; b < gridBuckets; b++) {
+      const a = (b + 0.5) / gridBuckets;
+      ctx.strokeStyle = `rgba(${cols[k]},${(a * 0.08).toFixed(3)})`; ctx.lineWidth = 3; ctx.stroke(paths[k][b]);
+      ctx.strokeStyle = `rgba(${cols[k]},${(a * 0.42).toFixed(3)})`; ctx.lineWidth = 1; ctx.stroke(paths[k][b]);
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ------------------------------------------------------------------ render
+function render() {
+  const t = state.t;
+  setCamera(state.cam);
+
+  // background
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
+
+  // stars (twinkle driven by scene time -> frozen when paused)
+  for (const s of stars) {
+    const q = project([s.p[0] + cam.eye[0], s.p[1], s.p[2] + cam.eye[2]]);
+    if (!q || q[0] < -4 || q[0] > W + 4 || q[1] < -4 || q[1] > H + 4) continue;
+    const tw = 0.5 + 0.5 * Math.sin(t * s.rate + s.ph);
+    const a = 0.2 + 0.75 * tw * tw;
+    ctx.fillStyle = `rgba(${s.col},${a.toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(q[0], q[1], s.size * (0.75 + 0.35 * tw), 0, 6.283); ctx.fill();
+  }
+
+  // soft floor glow under the portal
+  const fg = project([0, 0.02, 0]);
+  if (fg) {
+    const rad = 5.5 * FL / fg[2];
+    const g = ctx.createRadialGradient(fg[0], fg[1], 0, fg[0], fg[1], rad);
+    g.addColorStop(0, 'rgba(150,70,255,0.16)'); g.addColorStop(1, 'rgba(150,70,255,0)');
+    ctx.save(); ctx.translate(fg[0], fg[1]); ctx.scale(1, 0.4); ctx.translate(-fg[0], -fg[1]);
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(fg[0], fg[1], rad, 0, 6.283); ctx.fill(); ctx.restore();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  drawGrid(state.grid);
+
+  // platform tiers first (everything else stands on/above them), sorted among themselves
+  const items = [];
+  const pushFace = (f, list) => {
+    const sp = prepFace(f.p, f.n, f.c); if (!sp) return;
+    const z = toCam(f.c)[2];
+    const fill = shadeFace(f);
+    list.push({ z, draw() {
+      polyPath(sp); ctx.fillStyle = fill; ctx.fill();
+      glowStroke(f.edge, 0.85, 1.2);
+    } });
+  };
+  const baseItems = [];
+  for (const f of baseFaces) pushFace(f, baseItems);
+  baseItems.sort((a, b) => b.z - a.z);
+  for (const it of baseItems) it.draw();
+  for (const f of structFaces) pushFace(f, items);
+
+  // crystals
+  for (const cr of crystals) {
+    const ang = cr.phase + t * 0.45;
+    const cpos = [Math.cos(ang) * 3.7, 2.6 + Math.sin(t * 1.3 + cr.bob) * 0.35, Math.sin(ang) * 3.7];
+    const rot = t * cr.spin + cr.phase;
+    const cs = Math.cos(rot), sn = Math.sin(rot), S = 0.3;
+    const wv = OCT_V.map(v => [cpos[0] + (v[0] * cs - v[2] * sn) * S, cpos[1] + v[1] * S, cpos[2] + (v[0] * sn + v[2] * cs) * S]);
+    for (const tri of OCT_F) {
+      const pts = tri.map(i => wv[i]);
+      const c = centroid(pts);
+      const n = norm(sub(c, cpos));
+      const sp = prepFace(pts, n, c); if (!sp) continue;
+      const l = 0.35 + 0.65 * Math.max(0, dot(n, LIGHT));
+      const rgb = cr.col.rgb;
+      items.push({ z: toCam(c)[2], draw() {
+        polyPath(sp);
+        ctx.fillStyle = `rgba(${(rgb[0] * l * 0.55) | 0},${(rgb[1] * l * 0.55) | 0},${(rgb[2] * l * 0.55) | 0},0.82)`;
+        ctx.fill();
+        glowStroke(rgb, 0.9, 1);
+      } });
+    }
+    const cz = project(cpos);
+    if (cz) items.push({ z: cz[2] - 0.05, glow: true, draw() {
+      ctx.globalCompositeOperation = 'lighter'; drawSprite(cr.col.spr, cpos, 0.55, 0.45); ctx.globalCompositeOperation = 'source-over';
+    } });
+  }
+
+  // portal core
+  const pc = project(PORTAL);
+  if (pc) items.push({ z: pc[2], glow: true, draw() {
+    const pts = []; let maxR = 1;
+    for (let i = 0; i < 40; i++) {
+      const a = i / 40 * 6.283;
+      const q = project([PORTAL[0] + Math.cos(a) * 1.08, PORTAL[1] + Math.sin(a) * 1.08, PORTAL[2]]);
+      if (!q) return; pts.push(q);
+      maxR = Math.max(maxR, Math.hypot(q[0] - pc[0], q[1] - pc[1]));
+    }
+    const pulse = 0.9 + 0.1 * Math.sin(t * 2.2);
+    const g = ctx.createRadialGradient(pc[0], pc[1], 0, pc[0], pc[1], maxR);
+    g.addColorStop(0, `rgba(255,235,255,${0.85 * pulse})`);
+    g.addColorStop(0.05, `rgba(255,120,235,${0.55 * pulse})`);
+    g.addColorStop(0.22, `rgba(180,70,255,${0.32 * pulse})`);
+    g.addColorStop(0.6, 'rgba(70,60,230,0.16)');
+    g.addColorStop(1, 'rgba(40,200,255,0.05)');
+    ctx.globalCompositeOperation = 'lighter';
+    polyPath(pts); ctx.fillStyle = g; ctx.fill();
+    // swirl arms
+    ctx.lineWidth = 1.6;
+    for (let arm = 0; arm < 4; arm++) {
+      ctx.beginPath(); let started = false;
+      for (let k = 0; k <= 24; k++) {
+        const r = 0.12 + k / 24 * 0.9;
+        const a = arm * Math.PI / 2 + r * 3.2 - t * 1.1;
+        const q = project([PORTAL[0] + Math.cos(a) * r, PORTAL[1] + Math.sin(a) * r, PORTAL[2]]);
+        if (!q) continue;
+        if (!started) { ctx.moveTo(q[0], q[1]); started = true; } else ctx.lineTo(q[0], q[1]);
+      }
+      ctx.strokeStyle = arm % 2 ? 'rgba(90,210,255,0.22)' : 'rgba(230,110,255,0.22)';
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  } });
+
+  // counter-rotating rings (dashed so rotation is visible)
+  const rings = [
+    { R: 1.24, spin: t * 0.9, tilt: 0, rgb: [80, 230, 255], spr: 'cyan', w: 2.2 },
+    { R: 1.0, spin: -t * 1.35, tilt: 0.28 * Math.sin(t * 0.6), rgb: [255, 90, 215], spr: 'magenta', w: 1.8 },
+  ];
+  const SEG = 64;
+  for (const rg of rings) {
+    const ct = Math.cos(rg.tilt), st = Math.sin(rg.tilt);
+    const pt = a => {
+      const x = Math.cos(a) * rg.R, y = Math.sin(a) * rg.R;
+      return [PORTAL[0] + x * ct, PORTAL[1] + y, PORTAL[2] + x * st];
+    };
+    for (let i = 0; i < SEG; i++) {
+      const a0 = rg.spin + i / SEG * 6.283, a1 = rg.spin + (i + 1) / SEG * 6.283;
+      const w0 = pt(a0), w1 = pt(a1);
+      const p0 = project(w0), p1 = project(w1); if (!p0 || !p1) continue;
+      const bright = (i % 8) < 5;
+      items.push({ z: (p0[2] + p1[2]) / 2, draw() {
+        ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]);
+        ctx.lineCap = 'round';
+        glowStroke(rg.rgb, bright ? 1 : 0.3, rg.w);
+        ctx.lineCap = 'butt';
+      } });
+    }
+    for (let k = 0; k < 4; k++) {
+      const w = pt(rg.spin + k * Math.PI / 2 + 0.25);
+      const q = project(w); if (!q) continue;
+      items.push({ z: q[2] - 0.01, draw() {
+        ctx.globalCompositeOperation = 'lighter'; drawSprite(rg.spr, w, 0.22, 0.8); ctx.globalCompositeOperation = 'source-over';
+      } });
+    }
+  }
+
+  // rising particles
+  for (const p of particles) {
+    const wp = [p.x + Math.sin(t * 0.8 + p.ph) * 0.15, p.y, p.z + Math.cos(t * 0.7 + p.ph) * 0.15];
+    const q = project(wp); if (!q) continue;
+    const life = Math.max(0, Math.sin(Math.PI * (p.y - 0.75) / 5.8));
+    items.push({ z: q[2], draw() {
+      ctx.globalCompositeOperation = 'lighter'; drawSprite(p.spr, wp, p.size, 0.75 * life); ctx.globalCompositeOperation = 'source-over';
+    } });
+  }
+
+  items.sort((a, b) => b.z - a.z);
+  for (const it of items) it.draw();
+}
+
+// ------------------------------------------------------------------ loop
+const fpsEl = document.getElementById('fps'), polysEl = document.getElementById('polys'), partsEl = document.getElementById('parts');
+let last = performance.now(), fpsAcc = 0, fpsFrames = 0;
+function update(dt) {
+  if (state.paused) return;
+  const k = dt * state.speed;
+  state.t += k;
+  if (state.orbit) {
+    state.cam += k * 0.22;
+    state.grid += k * 0.6;
+  }
+  for (const p of particles) { p.y += p.vy * k; if (p.y > 6.55) spawn(p, false); }
+}
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt);
+  render();
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc >= 0.5) {
+    fpsEl.textContent = Math.round(fpsFrames / fpsAcc);
+    fpsAcc = 0; fpsFrames = 0;
+  }
+  polysEl.textContent = BOX_FACES + crystals.length * OCT_F.length;
+  partsEl.textContent = particles.length;
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------ UI
+const pauseBtn = document.getElementById('pauseBtn');
+const orbitBtn = document.getElementById('orbitBtn');
+const resetBtn = document.getElementById('resetBtn');
+const speedEl = document.getElementById('speed');
+const speedVal = document.getElementById('speedVal');
+function syncUI() {
+  pauseBtn.textContent = state.paused ? 'Play' : 'Pause';
+  pauseBtn.classList.toggle('off', state.paused);
+  orbitBtn.textContent = state.orbit ? 'Orbit ON' : 'Orbit OFF';
+  orbitBtn.classList.toggle('off', !state.orbit);
+  speedEl.value = state.speed.toFixed(1);
+  speedVal.textContent = state.speed.toFixed(1) + 'x';
+}
+pauseBtn.addEventListener('click', () => { state.paused = !state.paused; syncUI(); });
+orbitBtn.addEventListener('click', () => { state.orbit = !state.orbit; syncUI(); });
+resetBtn.addEventListener('click', () => {
+  state.paused = false; state.orbit = true; state.speed = 1;
+  state.t = 0; state.cam = CAM0; state.grid = 0;
+  initParticles(); syncUI();
+});
+speedEl.addEventListener('input', () => {
+  state.speed = Math.min(3, Math.max(0.2, parseFloat(speedEl.value) || 1));
+  speedVal.textContent = state.speed.toFixed(1) + 'x';
+});
+syncUI();
+requestAnimationFrame(t => { last = t; frame(t); });
+})();
+</script>
+</body>
+</html>

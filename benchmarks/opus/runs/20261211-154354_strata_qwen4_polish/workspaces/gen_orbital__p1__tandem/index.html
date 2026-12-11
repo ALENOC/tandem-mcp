@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbital Particle Simulation</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #060913;
+    height: 100%;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  #sim {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    background: #060913;
+  }
+  #hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 14px;
+    padding: 14px 16px;
+    color: #e8ecf5;
+    min-width: 240px;
+    user-select: none;
+  }
+  #hud h1 {
+    margin: 0 0 10px 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #cdd6e6;
+  }
+  #hud .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  #hud button {
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 8px;
+    color: #e8ecf5;
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  #hud button:hover {
+    background: rgba(255,255,255,0.18);
+  }
+  #hud input[type="range"] {
+    flex: 1;
+    accent-color: #7aa7ff;
+  }
+  #hud .readouts {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 10px;
+    font-size: 12px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+  }
+  #hud .readouts .label {
+    color: rgba(255,255,255,0.55);
+  }
+  #hud .readouts span {
+    color: #e8ecf5;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+</head>
+<body>
+<canvas id="sim"></canvas>
+<div id="hud">
+  <h1>Orbital Simulation</h1>
+  <div class="row">
+    <button id="playPause">Pause</button>
+    <button id="trails">Trails: ON</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div class="row">
+    <label for="speed">Speed</label>
+    <input type="range" id="speed" min="0.2" max="3.0" step="0.1" value="1.0">
+    <span id="speedValue">1.0x</span>
+  </div>
+  <div class="readouts">
+    <span class="label">FPS</span><span id="fps">0</span>
+    <span class="label">Sim time</span><span id="simTime">0.0</span>
+    <span class="label">Particles</span><span id="particleCount">0</span>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("sim");
+  var ctx = canvas.getContext("2d");
+  var dpr = 1;
+  var W = 0, H = 0;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // ---------- Starfield ----------
+  var stars = [];
+  var STAR_COUNT = 220;
+  for (var i = 0; i < STAR_COUNT; i++) {
+    stars.push({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.5 + Math.random() * 1.1,
+      baseAlpha: 0.35 + Math.random() * 0.55,
+      twinkleSpeed: 0.5 + Math.random() * 2.5,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  // ---------- Planets ----------
+  var PLANET_DEFS = [
+    { name: "Cinder",  orbit: 70,  speed: 1.60, size: 4, color: "#ff9d6b", trail: [] },
+    { name: "Verdant", orbit: 110, speed: 1.15, size: 5, color: "#6be39d", trail: [] },
+    { name: "Azure",   orbit: 160, speed: 0.85, size: 6, color: "#6bb7ff", trail: [] },
+    { name: "Rust",    orbit: 220, speed: 0.62, size: 5, color: "#ff6b6b", trail: [] },
+    { name: "Frost",   orbit: 290, speed: 0.45, size: 7, color: "#c9d8ff", trail: [] },
+    { name: "Amber",   orbit: 370, speed: 0.32, size: 6, color: "#ffd36b", trail: [] }
+  ];
+  function hexToRgba(hex, a) {
+    var r = parseInt(hex.slice(1, 3), 16);
+    var g = parseInt(hex.slice(3, 5), 16);
+    var b = parseInt(hex.slice(5, 7), 16);
+    return "rgba(" + r + "," + g + "," + b + "," + a + ")";
+  }
+
+  // Pre-render a planet glow sprite once into a small offscreen canvas.
+  function makeGlowSprite(color, radius) {
+    var pad = Math.ceil(radius * 4);
+    var c = document.createElement("canvas");
+    c.width = c.height = pad * 2;
+    var g = c.getContext("2d");
+    var grad = g.createRadialGradient(pad, pad, 0, pad, pad, pad);
+    grad.addColorStop(0, hexToRgba(color, 0.55));
+    grad.addColorStop(0.4, hexToRgba(color, 0.2));
+    grad.addColorStop(1, hexToRgba(color, 0));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, c.width, c.height);
+    return { canvas: c, half: pad };
+  }
+
+  var planets = [];
+  for (var p = 0; p < PLANET_DEFS.length; p++) {
+    var d = PLANET_DEFS[p];
+    planets.push({
+      name: d.name,
+      orbit: d.orbit,
+      angularSpeed: d.speed,
+      size: d.size,
+      color: d.color,
+      angle: (p * 1.37) % (Math.PI * 2),
+      initialAngle: (p * 1.37) % (Math.PI * 2),
+      glow: makeGlowSprite(d.color, d.size),
+      trail: []
+    });
+  }
+
+  // ---------- Moons ----------
+  var moons = [];
+  var MOON_DEFS = [
+    { planet: 2, dist: 14, speed: 3.2, size: 2, color: "#cfd8ff" },
+    { planet: 4, dist: 18, speed: 2.6, size: 2, color: "#fff2d9" },
+    { planet: 4, dist: 26, speed: 1.8, size: 2, color: "#d9fff2" },
+    { planet: 5, dist: 16, speed: 2.9, size: 2, color: "#ffd9ec" }
+  ];
+  for (var m = 0; m < MOON_DEFS.length; m++) {
+    var md = MOON_DEFS[m];
+    moons.push({
+      planetIndex: md.planet,
+      dist: md.dist,
+      angularSpeed: md.speed,
+      size: md.size,
+      color: md.color,
+      angle: Math.random() * Math.PI * 2
+    });
+  }
+
+  // ---------- Burst particles ----------
+  var particles = [];
+
+  function spawnBurst(x, y) {
+    var count = 60 + Math.floor(Math.random() * 41); // 60-100
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = 40 + Math.random() * 220;
+      particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 1.0,
+        decay: 0.35 + Math.random() * 0.5,
+        size: 1 + Math.random() * 2.5,
+        hue: 190 + Math.random() * 140
+      });
+    }
+  }
+
+  canvas.addEventListener("click", function (e) {
+    spawnBurst(e.clientX, e.clientY);
+  });
+
+  // ---------- App state ----------
+  var app = {
+    running: true,
+    trailsOn: true,
+    speed: 1.0,
+    simTime: 0,
+    fps: 0,
+    planets: planets,
+    moons: moons,
+    stars: stars,
+    particles: particles
+  };
+  window.app = app;
+
+  // ---------- HUD ----------
+  var playPauseBtn = document.getElementById("playPause");
+  var trailsBtn = document.getElementById("trails");
+  var resetBtn = document.getElementById("reset");
+  var speedInput = document.getElementById("speed");
+  var speedValue = document.getElementById("speedValue");
+  var fpsEl = document.getElementById("fps");
+  var simTimeEl = document.getElementById("simTime");
+  var particleCountEl = document.getElementById("particleCount");
+
+  playPauseBtn.addEventListener("click", function () {
+    app.running = !app.running;
+    playPauseBtn.textContent = app.running ? "Pause" : "Play";
+  });
+
+  trailsBtn.addEventListener("click", function () {
+    app.trailsOn = !app.trailsOn;
+    trailsBtn.textContent = app.trailsOn ? "Trails: ON" : "Trails: OFF";
+    if (!app.trailsOn) {
+      for (var i = 0; i < planets.length; i++) {
+        planets[i].trail.length = 0;
+      }
+    }
+  });
+
+  resetBtn.addEventListener("click", function () {
+    app.simTime = 0;
+    app.running = true;
+    playPauseBtn.textContent = "Pause";
+    for (var i = 0; i < planets.length; i++) {
+      planets[i].angle = planets[i].initialAngle;
+      planets[i].trail.length = 0;
+    }
+    particles.length = 0;
+  });
+
+  speedInput.addEventListener("input", function () {
+    app.speed = parseFloat(speedInput.value);
+    speedValue.textContent = app.speed.toFixed(1) + "x";
+  });
+
+  // ---------- Simulation ----------
+  function update(dt) {
+    var sdt = app.running ? dt * app.speed : 0;
+    if (app.running) {
+      app.simTime += sdt;
+      for (var i = 0; i < planets.length; i++) {
+        var pl = planets[i];
+        pl.angle += pl.angularSpeed * sdt;
+        if (app.trailsOn) {
+          var cx = W / 2, cy = H / 2;
+          var px = cx + Math.cos(pl.angle) * pl.orbit;
+          var py = cy + Math.sin(pl.angle) * pl.orbit;
+          pl.trail.push({ x: px, y: py });
+          if (pl.trail.length > 90) {
+            pl.trail.splice(0, pl.trail.length - 90);
+          }
+        }
+      }
+      for (var j = 0; j < moons.length; j++) {
+        moons[j].angle += moons[j].angularSpeed * sdt;
+      }
+    }
+    // Burst particles keep updating regardless of pause state.
+    for (var k = particles.length - 1; k >= 0; k--) {
+      var pt = particles[k];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vx *= 0.96;
+      pt.vy *= 0.96;
+      pt.life -= pt.decay * dt;
+      if (pt.life <= 0) {
+        particles.splice(k, 1);
+      }
+    }
+  }
+
+  function draw() {
+    var cx = W / 2, cy = H / 2;
+
+    // Background
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#060913";
+    ctx.fillRect(0, 0, W, H);
+
+    // Ambient depth gradient tying the central glow to the space background
+    var ambR = Math.max(W, H) * 0.75;
+    var amb = ctx.createRadialGradient(cx, cy, 0, cx, cy, ambR);
+    amb.addColorStop(0, "rgba(20,26,48,0.35)");
+    amb.addColorStop(1, "rgba(6,9,19,0)");
+    ctx.fillStyle = amb;
+    ctx.fillRect(0, 0, W, H);
+
+    // Twinkling starfield
+    var t = app.simTime;
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var alpha = s.baseAlpha * (0.6 + 0.4 * Math.sin(t * s.twinkleSpeed + s.phase));
+      if (alpha < 0) alpha = 0;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "#dfe8ff";
+      ctx.beginPath();
+      ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Central star with radial gradient glow and corona pulse
+    var pulse = 1 + 0.08 * Math.sin(t * 1.7);
+    var coreR = 16 * pulse;
+    var glowR = 90 * pulse;
+    var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowR);
+    grad.addColorStop(0, "rgba(255, 240, 200, 0.95)");
+    grad.addColorStop(0.25, "rgba(255, 190, 90, 0.55)");
+    grad.addColorStop(1, "rgba(255, 140, 40, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff3d6";
+    ctx.beginPath();
+    ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Orbital paths (faint)
+    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    ctx.lineWidth = 1;
+    for (var p = 0; p < planets.length; p++) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, planets[p].orbit, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Planet trails with decreasing alpha
+    if (app.trailsOn) {
+      for (var q = 0; q < planets.length; q++) {
+        var pl = planets[q];
+        var tr = pl.trail;
+        for (var n = 1; n < tr.length; n++) {
+          var a = (n / tr.length) * 0.6;
+          ctx.strokeStyle = pl.color;
+          ctx.globalAlpha = a;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(tr[n - 1].x, tr[n - 1].y);
+          ctx.lineTo(tr[n].x, tr[n].y);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Planets
+    for (var r = 0; r < planets.length; r++) {
+      var pd = planets[r];
+      var px = cx + Math.cos(pd.angle) * pd.orbit;
+      var py = cy + Math.sin(pd.angle) * pd.orbit;
+      ctx.drawImage(pd.glow.canvas, px - pd.glow.half, py - pd.glow.half);
+      ctx.fillStyle = pd.color;
+      ctx.beginPath();
+      ctx.arc(px, py, pd.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Moons with faint orbit rings around their parent planet
+    for (var mm = 0; mm < moons.length; mm++) {
+      var mo = moons[mm];
+      var host = planets[mo.planetIndex];
+      var hx = cx + Math.cos(host.angle) * host.orbit;
+      var hy = cy + Math.sin(host.angle) * host.orbit;
+      ctx.strokeStyle = "rgba(255,255,255,0.10)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(hx, hy, mo.dist, 0, Math.PI * 2);
+      ctx.stroke();
+      var mx = hx + Math.cos(mo.angle) * mo.dist;
+      var my = hy + Math.sin(mo.angle) * mo.dist;
+      ctx.fillStyle = mo.color;
+      ctx.beginPath();
+      ctx.arc(mx, my, mo.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Burst particles with additive blending
+    ctx.globalCompositeOperation = "lighter";
+    for (var b = 0; b < particles.length; b++) {
+      var pt = particles[b];
+      var la = Math.max(0, Math.min(1, pt.life));
+      ctx.globalAlpha = la;
+      ctx.fillStyle = "hsl(" + pt.hue + ", 90%, 65%)";
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size * (0.5 + la * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // ---------- Main loop ----------
+  var lastTime = performance.now();
+  var fpsAccum = 0;
+  var fpsFrames = 0;
+  var hudTimer = 0;
+
+  function loop(now) {
+    var dt = (now - lastTime) / 1000;
+    lastTime = now;
+    if (dt > 0.1) dt = 0.1;
+
+    update(dt);
+    draw();
+
+    // FPS + readouts, refreshed a few times per second
+    fpsAccum += dt;
+    fpsFrames++;
+    hudTimer += dt;
+    if (hudTimer >= 0.25) {
+      app.fps = Math.round(fpsFrames / fpsAccum);
+      fpsEl.textContent = String(app.fps);
+      simTimeEl.textContent = app.simTime.toFixed(1);
+      particleCountEl.textContent = String(particles.length);
+      fpsAccum = 0;
+      fpsFrames = 0;
+      hudTimer = 0;
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

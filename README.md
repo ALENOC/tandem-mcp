@@ -47,31 +47,30 @@ In short: without a server, the agent still reads and writes everything the loca
 
 ## Does it save cloud tokens?
 
-Yes, on medium and large work. With **Opus 5.5** as the orchestrator in Claude Code and the autonomous profile, Opus writes a contract once. The local model, **Qwen4 35B A3B** served by **Strata** on one 16 GB GPU, then writes the code and repairs it against the checks with no cloud call, and Opus gets back one line plus, on web work, a 1280x800 screenshot. Over five tasks with three pairs each (15 attempts per arm), Direct delivered **14/15** and Tandem **15/15**, and Tandem cut the total cloud bill by **49%** and the cost per successful result by **53%** (`$0.136` against `$0.288`), using **69% fewer output tokens**. The py, cron and boids tasks ran on Tandem 4.3.0 with a text-only local model; the orbital and portal tasks were rerun with vision on Tandem 4.4.0 (commit `68f2845`).
+Yes, on medium and large work. With **Opus 5.5** as the orchestrator in Claude Code and the autonomous profile, Opus writes a contract once. The local model, **Qwen4 35B A3B** served by **Strata** on one 16 GB GPU, then writes the code and repairs it against the checks with no cloud call, and Opus gets back one line plus, on web work, a 1280x800 screenshot it can answer with one short polish hint. Over five tasks with three pairs each (15 attempts per arm), Direct delivered **15/15** and Tandem **14/15**, and Tandem cut the total cloud bill by **55%** and the cost per successful result by **52%** (`$0.144` against `$0.302`), using 73% fewer cloud output tokens.
 
 | Task | Cloud saving with Tandem |
 | --- | ---: |
 | 5-line bug fix | none (42% more\*) |
 | Cron parser module with tests | **51%** |
 | Boids web simulation | **42%** |
-| Orbital web simulation | **66%** (49% on total spend\*\*) |
-| 3D neon portal | **64%** |
-| **All tasks** | **53%** (49% on total spend) |
+| Orbital web simulation | **31%** (54% on total spend\*\*) |
+| 3D neon portal | **72%** |
+| **All tasks** | **52%** (55% on total spend) |
 
 Saving on the cloud cost per working result, at list prices, with failed attempts counted. Report [`REEVAL_STRATA.json`](benchmarks/opus/REEVAL_STRATA.json): every artifact was checked three times by independent evaluators that neither arm sees, and all 30 verdicts agreed.
 
 \* The first Tandem attempt ran on a cold cloud prompt cache (`$0.134`); the other two cost about 7% more than Direct.
 
-\*\* Direct lost one orbital attempt, which makes its cost per success higher.
+\*\* Tandem lost one orbital attempt, which makes its cost per success higher.
 
 The trade-offs:
 
-- **Quality:** Direct 14/15, Tandem 15/15. The Direct miss is orbital pair 1: the trails toggle changed only 11 sampled pixels, the evaluator wants at least 15. With 3 pairs per task, a 1-success gap is not decisive. Direct is still richer on orbital pair 1 (rings, moons and glows, a titled HUD); the portal pair-1 pages are comparable in richness and both run at 60 FPS.
-- **Time:** a Tandem result takes a median of 2.7 to 18 minutes on medium and large tasks, against 48 seconds to 1.9 minutes direct. All 15 Tandem attempts took 114 minutes, all 15 Direct attempts 15.
+- **Quality:** Direct 15/15, Tandem 14/15. The Tandem miss is orbital pair 1: its page refreshes the HUD numbers 4 times a second, and the evaluator reads them 80 to 150 ms after a click, so on a busy machine it reads a stale time or particle count and fails pause and click burst. The same page passes when it is checked alone; the evaluator is the same for both arms and also failed one of three repeats of a Direct page in an earlier check. With 3 pairs per task, a 1-success gap is not decisive. In a blind side by side of the six orbital and portal pairs, the Tandem portals are bolder and seen from the front, the Direct portals subtler; on orbital, Direct pages carry more polish (glowing planets, titled HUD, usage hint).
+- **Time:** a Tandem result takes a median of 2.7 to 26 minutes on medium and large tasks, against 48 seconds to 3.2 minutes direct. All 15 Tandem attempts took 128 minutes, all 15 Direct attempts 18.
 - **Small edits do not pay:** Tandem tells Opus to do edits under about 30 lines itself.
-- **How the arms ran:** py, cron and boids come from two earlier runs: Direct from the first, Tandem rerun alone on Tandem 4.3.0 after a `tandem:ui_test` pixel-region bug (so those arms ran hours apart). The first Tandem pass of those three tasks, re-checked the same way, gave 9/9 at `$0.117` per success against `$0.181` direct (**-35%**; the headline Tandem arm on the same tasks gives -36%) ([`REEVAL_STRATA_FIRST_PASS.json`](benchmarks/opus/REEVAL_STRATA_FIRST_PASS.json)). Orbital and portal are a new run with both arms in counterbalanced pairs; the old orbital and portal results were removed from the repository and stay in git history.
-- **Local visual review (orbital and portal only):** after the checks pass, the local model looks at the live 1280x800 screenshot as a front-end designer, sends fixes back, and the checks and the 40 FPS floor run again after every round. It ran three rounds in 5 of the 6 Tandem jobs and never passed a page, which costs local time only (median 29 s per review). It found real defects the checks do not see (a wrapped button label, a square crystal, a dark triangle in the portal core), and also made false claims that the executor skipped. Py, cron and boids ran text only, with no local review. Opus still saw the screenshot on every web receipt.
-- **Three fixes came after the run:** the larger budget on a repeated Strata 502 (7 of 22 review requests were repeats), clicks on a point in `tandem:ui_test` (orbital pair 1 Tandem ended `blocked` on a canvas click before any review; the evaluator passed the page), and the receipt note about local rounds (Opus sent one `job_continue` each on orbital pair 3 and portal pair 3 because of a stale note). The benchmark did not run with these fixes.
+- **How the arms ran:** py, cron and boids come from two earlier runs: Direct from the first, Tandem rerun alone on Tandem 4.3.0 after a `tandem:ui_test` pixel-region bug (so those arms ran hours apart). The first Tandem pass of those three tasks, re-checked the same way, gave 9/9 at `$0.117` per success against `$0.181` direct (**-35%**; the headline Tandem arm on the same tasks gives -36%) ([`REEVAL_STRATA_FIRST_PASS.json`](benchmarks/opus/REEVAL_STRATA_FIRST_PASS.json)). Orbital and portal come from one run on the released Tandem 4.4.0 (commit `b4fa99b`), both arms in counterbalanced pairs; earlier orbital and portal runs were removed from the repository (they stay in git history).
+- **Local visual review and polish (orbital and portal only):** after the checks pass, the local model looks at the live 1280x800 screenshot as a front-end designer, sends fixes back, and the checks and the 40 FPS floor run again after every round, at no cloud cost. It passed one page (portal pair 3) and ran three rounds on four. Opus then judged the attached screenshot and sent one polish hint in five accepted jobs (portal pair 2: a second ring seen edge-on and particles covering the lintel), which cost about `$0.04`; a polish that failed would have put the accepted version back. Orbital pair 3 Tandem stopped `stuck` on a `tandem:ui_test` step and Opus finished it with three shell commands. Py, cron and boids ran text only, with no local review.
 
 Test machine: Intel Core i9-9900K, AMD Radeon RX 6800 series GPU with 16 GB VRAM, Strata 0.2.29 (HIP engine) running `qwen4-35b-a3b-gsq-rco-iq3_xxs` (with `--vision` for the orbital and portal run) with a 262,144-token context (32,768 tokens resident on the GPU), int8 KV cache and 3-token speculative decoding. [Full hardware and model settings](docs/BENCHMARKS.md#test-machine-and-local-model)
 
@@ -89,12 +88,12 @@ Test machine: Intel Core i9-9900K, AMD Radeon RX 6800 series GPU with 16 GB VRAM
     <td><img src="benchmarks/opus/gifs/portal_tandem.gif" width="100%" alt="3D portal written by the local model through Tandem"></td>
   </tr>
   <tr>
-    <td align="center">$0.46 cloud · 1.9 min · passed · 60 FPS</td>
-    <td align="center">$0.15 cloud · 19 min · passed · 60 FPS</td>
+    <td align="center">$0.55 cloud · 2.4 min · passed · 60 FPS</td>
+    <td align="center">$0.17 cloud · 29 min · passed · 60 FPS</td>
   </tr>
 </table>
 
-Both draw every element the prompt asks for. Direct is a subtler neon wireframe with glow; Tandem is bolder, with filled translucent faces, a cyan and magenta grid and a bright core. Different looks, comparable richness.
+Both draw every element the prompt asks for. Direct is a subtler neon wireframe with glow on a slowly orbiting camera, often seen from the side; Tandem is bolder, seen from the front, with filled translucent faces, a cyan and magenta grid and a bright core.
 
 ### Orbital simulation
 
@@ -108,12 +107,12 @@ Both draw every element the prompt asks for. Direct is a subtler neon wireframe 
     <td><img src="benchmarks/opus/gifs/orbital_tandem.gif" width="100%" alt="Orbital simulation written by the local model through Tandem"></td>
   </tr>
   <tr>
-    <td align="center">$0.30 cloud · 69 s · failed (trails toggle)</td>
-    <td align="center">$0.17 cloud · 5.4 min · passed</td>
+    <td align="center">$0.33 cloud · 73 s · passed · 60 FPS</td>
+    <td align="center">$0.14 cloud · 7.7 min · failed (HUD read too early) · 60 FPS</td>
   </tr>
 </table>
 
-Direct is richer here (planets with rings, moons and glows, a titled HUD, a usage hint), but this Direct attempt fails the evaluator's trails toggle check. The Tandem attempt ended blocked before any visual review, so it shows no review rounds. Pair 1 is shown for both tasks, not picked for looks.
+Direct adds more polish here (glowing planets, a titled HUD, a usage hint); Tandem is cleaner and plainer. This Tandem attempt fails the evaluator on pause and click burst because its HUD refreshes 4 times a second; the page itself passes when checked alone. Pair 1 is shown for both tasks, not picked for looks.
 
 ## Try it
 

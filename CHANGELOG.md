@@ -27,10 +27,10 @@
 - `tests/test_agent_fixes.py` now exits with an error when a check fails, so CI sees it.
 
 ### Benchmark
-- **Rerun with vision:** the orbital and portal tasks were run again, both arms, on Tandem 4.4.0 (commit `68f2845`) with Strata started with `--vision`, so the local model could review screenshots. The old orbital and portal results were removed from the repository (they stay in git history). Py discount, cron and boids are unchanged from 4.3.0 (text only). Run `20261211-083753_strata_qwen4_vision`.
-- **Headline (5 tasks, 15 attempts per arm):** Direct 14/15 at `$0.288` per success, Tandem 15/15 at `$0.136`: -53% per success, -49% total spend, -69% cloud output tokens. Orbital -66%, portal -64%. Direct lost orbital pair 1 (trails toggle check); Tandem takes 114 min against 15 min.
-- **Visual review:** 5 of 6 Tandem jobs ran all 3 rounds; the reviewer never passed a page and found real defects (a wrapped button label, a square crystal, a dark triangle in the portal core) but also made false claims, which the executor skipped. Direct is still richer on orbital pair 1; Tandem orbital pair 1 ended blocked on a canvas click before any review.
-- **Three fixes came after the run** and the benchmark did not run with them: the larger budget on a repeated Strata 502, clicks on a point in `tandem:ui_test`, and the receipt note about local rounds applied.
+- **Orbital and portal on the released code:** both arms of the orbital and portal tasks ran on the released Tandem 4.4.0 (commit `b4fa99b`, with the polish hint and the three fixes) with Strata started with `--vision`. Two earlier orbital and portal runs on 4.4.0 code were removed from the repository (the committed one stays in git history). Py discount, cron and boids are unchanged from 4.3.0 (text only). Run `20261211-154354_strata_qwen4_polish`.
+- **Headline (5 tasks, 15 attempts per arm):** Direct 15/15 at `$0.302` per success, Tandem 14/15 at `$0.144`: -52% per success, -55% total spend, -73% cloud output tokens. Orbital -31% per success (-54% total), portal -72%. Tandem takes 128 min against 18 min.
+- **The Tandem miss:** orbital pair 1. Its HUD refreshes 4 times a second and the evaluator reads it 80 to 150 ms after a click, so on a busy machine it reads a stale time and particle count; the page passes when checked alone. The same evaluator failed one of three repetitions of a Direct page in an earlier check of this run.
+- **Visual review and polish:** the local review passed one page and ran three rounds on four. Opus sent one polish hint in five accepted jobs (portal pair 2, about `$0.04`). In a blind side by side the Tandem portals are bolder and seen from the front; Direct orbital pages carry more polish.
 
 ## 4.3.0
 

@@ -8,17 +8,17 @@ const TASKS = {
   web_boids: { name: "Boids web simulation", kind: "Web page",
     why: "3/3 on both arms, no hints and no stuck jobs in the Tandem run. Tandem costs 42% less per success and takes 2.7 minutes against 48 seconds." },
   gen_orbital: { name: "Orbital web simulation", kind: "Web page",
-    why: "Direct 2/3, Tandem 3/3 (both arms rerun with vision on Tandem 4.4.0). Direct pair 1 fails the trails toggle check: turning trails off changed 11 sampled pixels, the evaluator wants 15. Tandem costs 66% less per success (49% on total spend, because Direct lost one attempt). Tandem pair 1 ended blocked before any visual review after a canvas click step that ui_test could not run; the evaluator passed the page. Direct pages are still richer (rings, moons, glows, titled HUD)." },
+    why: "Direct 3/3, Tandem 2/3 (both arms on the released Tandem 4.4.0, with vision and the polish hint). Tandem pair 1 fails pause and click burst: its HUD refreshes 4 times a second and the evaluator reads it 80 to 150 ms after a click; the page passes when checked alone. Tandem costs 31% less per success (54% on total spend, because Tandem lost one attempt). Pair 3 stopped stuck and Opus finished it with three shell commands. Direct pages carry more polish (glowing planets, titled HUD, usage hint)." },
   gen_portal_spec: { name: "3D neon portal", kind: "3D web app",
-    why: "3/3 on both arms (rerun with vision on Tandem 4.4.0). Tandem costs 64% less per success and takes 18 minutes against 1.9. The local visual review ran three rounds on most jobs and never passed a page; it found real defects but also made false claims. Opus sent one job_continue on pair 3. Both pair-1 pages draw every element the prompt asks for." },
+    why: "3/3 on both arms (released Tandem 4.4.0, with vision and the polish hint). Tandem costs 72% less per success and takes 26 minutes against 3.2. The local visual review passed one page and ran three rounds on two; Opus sent one polish hint on pair 2 (about $0.04). Tandem portals are bolder and seen from the front, Direct portals subtler on an orbiting camera." },
 };
 const ORDER = ["py_discount", "py_cron", "web_boids", "gen_orbital", "gen_portal_spec"];
 const RUN_TAG = () => "";
 const DEMOS = {
-  orbital: { d: "orbital/direct", t: "orbital/tandem", cd: "pair 1 · failed (trails toggle) · $0.30 · 69 s", ct: "pair 1 · passed · $0.17 · 5.4 min",
-    note: "Pair 1 of each arm, the first pair, not picked for looks. Direct is richer: planets with rings, moons and glows, a titled HUD with labelled stats and a usage hint. This Direct attempt fails the evaluator's trails toggle check. The Tandem attempt ended blocked before any visual review, so it shows no review rounds: titled HUD with labelled stats, a large glowing star, plain planets with trails. The Tandem pages of pairs 2 and 3 (three review rounds each) show a sectioned HUD, a themed slider, glowing planets and visible moons." },
-  portal: { d: "portal/direct", t: "portal/tandem", cd: "pair 1 · passed · $0.46 · 1.9 min", ct: "pair 1 · passed · $0.15 · 19 min",
-    note: "Pair 1 of each arm, both passed, show 60 FPS and draw every element the prompt asks for. Direct: a subtler neon wireframe with glow and back-face culling, the portal ring with a crystal in it. Tandem: bolder, filled translucent faces, a cyan and magenta grid, particles inside the ring and a bright core. Different looks, comparable richness." },
+  orbital: { d: "orbital/direct", t: "orbital/tandem", cd: "pair 1 · passed · $0.33 · 73 s", ct: "pair 1 · failed (HUD read too early) · $0.14 · 7.7 min",
+    note: "Pair 1 of each arm, the first pair, not picked for looks. Direct adds more polish: glowing planets, a titled HUD with labelled stats and a usage hint. Tandem is cleaner and plainer: a glowing star, planets with trails, a compact HUD. This Tandem attempt fails the evaluator on pause and click burst because its HUD refreshes 4 times a second; the page passes when checked alone." },
+  portal: { d: "portal/direct", t: "portal/tandem", cd: "pair 1 · passed · $0.55 · 2.4 min", ct: "pair 1 · passed · $0.17 · 29 min",
+    note: "Pair 1 of each arm, both passed, show 60 FPS and draw every element the prompt asks for. Direct: a subtler neon wireframe with glow on a slowly orbiting camera. Tandem: bolder, seen from the front, filled translucent faces, a cyan and magenta grid, particles inside the ring and a bright core." },
 };
 // pages render at a desktop size and are scaled down; a phone gets a smaller virtual size so the controls stay legible
 const viewW = (stage) => (stage.clientWidth < 560 ? 760 : 1280);
@@ -54,7 +54,7 @@ function renderKpis(data) {
     c.append(el("div", "big" + (neutral ? " neutral" : ""), big), el("div", "lbl", lbl), el("div", "det", det));
     box.append(c);
   }
-  $("#note-punctual").innerHTML = `<b>Trade-off and caveats:</b> Tandem is about 7.6x slower in total (114 against 15 minutes over all 15 attempts); medians are 2.7 to 18 min against 48 s to 1.9 min on medium and large tasks. Small edits cost 42% more and stay direct. Orbital and portal ran with vision on Tandem 4.4.0, the other three tasks on 4.3.0 text only, and some arms ran hours apart. The first counterbalanced Tandem pass of the three older tasks gave $0.117 per success against $0.181 direct (-35%). Three fixes came after the run. 3 pairs per task: a 1-success gap is not decisive.`;
+  $("#note-punctual").innerHTML = `<b>Trade-off and caveats:</b> Tandem is about 7x slower in total (128 against 18 minutes over all 15 attempts); medians are 2.7 to 26 min against 48 s to 3.2 min on medium and large tasks. Small edits cost 42% more and stay direct. Orbital and portal ran with vision on Tandem 4.4.0, the other three tasks on 4.3.0 text only, and some arms ran hours apart. The first counterbalanced Tandem pass of the three older tasks gave $0.117 per success against $0.181 direct (-35%). 3 pairs per task: a 1-success gap is not decisive.`;
 }
 
 function renderTasks(data) {
