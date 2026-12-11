@@ -75,7 +75,10 @@ Rules:
 - Contract constraints are requirements, not hints: satisfy every one exactly as written. finish must then give evidence
   for each constraint: its number, the file, and an exact quote of the line that satisfies it (or absent: a text that is not there).
 - When write_file returns numbered lines of the file you just wrote, cite them directly in finish without re-reading the file.
-- Checks run after finish. If they fail you get their output: fix the cause, then call finish again.'''
+- Checks run after finish. If they fail you get their output: fix the cause, then call finish again.
+- Make checks pass with honest code that works for a real user. Never fake a result to satisfy a check: do not redefine
+  native properties or browser APIs, special-case the test input or hard-code an expected value. If a check cannot
+  pass with honest code (it expects something the platform cannot produce), call finish with blocked true and name it.'''
 TEXT_PROTOCOL = '''
 To use a tool, reply with one JSON object and nothing else, no prose and no code fence:
 {"tool": "<name>", "args": {<arguments>}}

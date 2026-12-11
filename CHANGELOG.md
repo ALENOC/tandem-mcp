@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.4.0
+
+### Local visual review
+- **Defects plus finish:** the local review now acts as a front-end designer: besides defects (blank canvas, broken geometry, stray lines, overlaps, unreadable text, missing controls) it asks for the finish a careful developer would ship (titles and labels, hierarchy, spacing, depth and glow, an empty or flat scene). Every fix must keep the contract constraints and the frame rate, and a value that is correct for the state shown is not reported.
+- **The executor checks each item:** the repair message lists the fixes and finishing touches, and tells the executor to check each against the code and the contract and to skip any that is wrong or conflicts with the contract.
+- **More rounds, bigger reply:** `TANDEM_MAX_VISUAL_REPAIRS` defaults to 3 (cap 5 unchanged) and the review reply budget is 2048 tokens; each issue or fix keeps up to 400 characters (200 before), so a concrete fix is not cut in half. The review still never blocks acceptance.
+
+### Honest checks
+- **No faked results:** the executor is told to make checks pass with code that works for a real user, never by redefining native properties or browser APIs, special-casing the test input or hard-coding an expected value, and to call finish with `blocked` when a check cannot pass with honest code. In a test run the local model had overridden a range input's `value` so that a check expecting the string `"1.0"` passed, which left the slider dead for a real user.
+- **Numbers as numbers:** the autonomous guide asks the orchestrator to compare numbers as numbers in `tandem:ui_test` steps (a range input set to 1.0 reads `"1"`).
+- `tests/test_agent_fixes.py` now exits with an error when a check fails, so CI sees it.
+
 ## 4.3.0
 
 ### Strata support

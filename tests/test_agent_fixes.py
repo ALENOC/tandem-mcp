@@ -229,6 +229,16 @@ def t12_deadline_checks():
     ok(state == 'verified', state)
 
 
+def t13_honest_checks():
+    # the executor is told not to fake a result for a check, and to report a check that honest code cannot pass
+    ok('Never fake a result' in agent.SYSTEM and 'redefine' in agent.SYSTEM, 'executor rule against faked results')
+    ok('cannot\n  pass with honest code' in agent.SYSTEM and 'blocked true and name it' in agent.SYSTEM,
+       'executor reports an impossible check as blocked')
+    from tandem_mcp import server
+    ok('numbers compared as numbers' in server.AUTONOMOUS_GUIDE and len(server.AUTONOMOUS_GUIDE) < 1100,
+       'orchestrator guide asks for numeric comparisons and stays short')
+
+
 for fn in [v for k, v in sorted(globals().items()) if k.startswith('t') and k[1:2].isdigit() and callable(v)]:
     try:
         fn()
@@ -239,4 +249,5 @@ for fn in [v for k, v in sorted(globals().items()) if k.startswith('t') and k[1:
         checks_failed = True
         globals()['failed'] = globals().get('failed', 0) + 1
 print(f'{checks} checks, {globals().get("failed", 0)} failed')
+sys.exit(1 if globals().get("failed", 0) else 0)
 sys.exit(1 if globals().get('failed') else 0)

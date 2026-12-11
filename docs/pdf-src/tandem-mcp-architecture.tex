@@ -6,13 +6,13 @@
 \usepackage[margin=1.7cm]{geometry}
 \usepackage{graphicx,booktabs,tabularx,enumitem,microtype,xcolor}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{pdftitle={Tandem MCP Architecture 4.3.0},pdfauthor={Alessandro Nocentini (ALENOC)}}
+\hypersetup{pdftitle={Tandem MCP Architecture 4.4.0},pdfauthor={Alessandro Nocentini (ALENOC)}}
 \setlist{nosep,leftmargin=1.2em}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{3.5pt}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 
-\title{\vspace{-1.6em}Tandem MCP Architecture\\\large Version 4.3.0: cloud orchestrator, local executor}
+\title{\vspace{-1.6em}Tandem MCP Architecture\\\large Version 4.4.0: cloud orchestrator, local executor}
 \author{Alessandro Nocentini (ALENOC)\\\small\url{https://github.com/ALENOC/tandem-mcp}}
 \date{November 2026}
 
@@ -65,7 +65,7 @@ Module & Responsibility\\
 \item \textbf{Visual review (0 cloud code):} once functional checks and FPS pass, if a local VLM is configured
   (\code{TANDEM_MODEL_VISION}) or loaded on the server (\code{TANDEM_VISUAL_REVIEW=auto}), \code{visual_review.py}
   runs a stateless single-shot critique comparing the screenshot against the contract and any \code{reference_image},
-  feeding concrete visual fixes back into the local loop (\code{TANDEM_MAX_VISUAL_REPAIRS=2}) without disturbing the
+  feeding defects and the finishing touches of a careful developer back into the local loop (\code{TANDEM_MAX_VISUAL_REPAIRS=3}) without disturbing the
   coding KV cache. With \code{TANDEM_RECEIPT_SCREENSHOT=1}, finished web receipts attach the screenshot as MCP
   \code{ImageContent} so the orchestrator can verify the look and send one short \code{job_continue(hint)} if needed.
 \item \textbf{Autonomous profile} (\code{TANDEM_PROFILE=autonomous}): four tools. \code{delegate} blocks locally

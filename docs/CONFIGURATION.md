@@ -56,7 +56,7 @@ All settings are controlled via environment variables read by the `tandem-mcp` s
 | `TANDEM_WEB_CHECK` | `1`: run the built-in Chromium runtime and animation check on web deliverables | `1` |
 | `TANDEM_WEB_MIN_FPS` | Frames per second an animated page must reach in the web check (headless Chromium, 1280x800). A slower page goes back to the executor with the measured cause, at most twice and not in the last quarter of the job time; after that the frame rate is only reported in the receipt. `0` turns the check off | `40` |
 | `TANDEM_VISUAL_REVIEW` | Local VLM visual review on captured 1280x800 web screenshots (`auto`: runs when `TANDEM_MODEL_VISION` is set or a VLM is loaded; `on`: force; `off`: disable) | `auto` |
-| `TANDEM_MAX_VISUAL_REPAIRS` | Most local visual-review repair rounds per job (never in the last quarter of the job time) | `2` |
+| `TANDEM_MAX_VISUAL_REPAIRS` | Most local visual-review repair rounds per job (never in the last quarter of the job time) | `3` |
 | `TANDEM_RECEIPT_SCREENSHOT` | `1`: attach the captured 1280x800 web screenshot as MCP `ImageContent` on finished job receipts so the cloud orchestrator can inspect it and send one `job_continue(hint)` if needed | `1` |
 | `TANDEM_CHROME` | Path to the Chromium or Chrome binary used by the web check | auto-detected |
 | `TANDEM_MIN_LOCAL_SUCCESS` | Least estimated local success rate of a task family for `auto_route` to delegate a write (used after 3 finished jobs) | `0.6` |

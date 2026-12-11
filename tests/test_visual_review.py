@@ -286,6 +286,38 @@ try:
         ok(isinstance(res_cap, list) and 'ACCEPTED' in res_cap[0].text and 'Visual review note: Still lacks glow' in res_cap[0].text,
            f'capped visual repairs still accept with note: {res_cap}')
         ok(vlm_always_fail[0] == 1, f'TANDEM_MAX_VISUAL_REPAIRS=1 runs at most 1 VLM repair, got {vlm_always_fail[0]}')
+
+        # 9. 4.4.0: default rounds, critique prompt, repair wording, reply budget
+        os.environ.pop('TANDEM_MAX_VISUAL_REPAIRS', None)
+        ok(visual_review.max_repairs() == 3, f'default max_repairs is 3: {visual_review.max_repairs()}')
+        os.environ['TANDEM_MAX_VISUAL_REPAIRS'] = '4'
+        ok(visual_review.max_repairs() == 4, 'max_repairs honours the variable')
+        os.environ['TANDEM_MAX_VISUAL_REPAIRS'] = '9'
+        ok(visual_review.max_repairs() == 5, 'max_repairs is capped at 5')
+        os.environ.pop('TANDEM_MAX_VISUAL_REPAIRS', None)
+        shot_p = tmp / 'shot44.jpg'
+        shot_p.write_bytes(TINY_JPG)
+        ref_p = tmp / 'ref44.png'
+        ref_p.write_bytes(TINY_PNG)
+        seen = []
+        orig_cj = engine.chat_json
+        def fake_cj(messages, schema, **kw):
+            seen.append((messages, kw))
+            return {'passed': True, 'summary': '', 'issues': [], 'fixes': []}, {'prompt': 1, 'completion': 1}
+        engine.chat_json = fake_cj
+        try:
+            for ref in (None, ref_p):
+                seen.clear()
+                visual_review.review(shot_p, 'goal text', ['c one'], reference_path=ref, model='m')
+                text = seen[0][0][1]['content'][0]['text']
+                ok('Finish:' in text and 'keep every contract constraint exactly' in text,
+                   f'review prompt asks for finish and constraints (reference={bool(ref)})')
+                ok(seen[0][1].get('max_tokens') == 2048, f'review call passes max_tokens=2048: {seen[0][1]}')
+        finally:
+            engine.chat_json = orig_cj
+        fr = visual_review.format_repair({'summary': 's', 'issues': ['i'], 'fixes': ['f']}, True)
+        ok('skip any item that is wrong or conflicts with the contract' in fr and 'finishing touches' in fr,
+           f'format_repair wording: {fr}')
     finally:
         web_check.run = orig_wc_run
         ui_test.run = orig_ui_run

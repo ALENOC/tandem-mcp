@@ -5,7 +5,8 @@ Separates visual quality verification from cloud code generation:
 2. web_check captures a 1280x800 JPEG screenshot of the live rendered page inside the job folder.
 3. When a local vision-capable model (VLM) is available (via TANDEM_MODEL_VISION or server metadata),
    Tandem runs a single-shot stateless visual critique locally (0 cloud tokens, no KV cache disruption
-   to the main coding conversation) and feeds concrete visual fixes back into the local repair loop.
+   to the main coding conversation). The critique covers defects and the finish a careful
+   developer would ship, and feeds concrete fixes back into the local repair loop.
 4. When TANDEM_RECEIPT_SCREENSHOT=1 (default), MCP tool responses attach the captured screenshot as
    ImageContent so the cloud orchestrator can verify the final look and, if needed, send one short
    job_continue(hint) without writing code itself.
@@ -64,11 +65,11 @@ def enabled() -> bool:
 
 
 def max_repairs() -> int:
-    """Maximum local visual-review repair rounds per job (TANDEM_MAX_VISUAL_REPAIRS, default 2)."""
+    """Maximum local visual-review repair rounds per job (TANDEM_MAX_VISUAL_REPAIRS, default 3)."""
     try:
-        return max(0, min(int(os.environ.get('TANDEM_MAX_VISUAL_REPAIRS', '2')), 5))
+        return max(0, min(int(os.environ.get('TANDEM_MAX_VISUAL_REPAIRS', '3')), 5))
     except ValueError:
-        return 2
+        return 3
 
 
 def receipt_screenshot_enabled() -> bool:
@@ -209,30 +210,45 @@ def review(
 
     c_lines = '\n'.join(f'- {c}' for c in (constraints or [])[:20])
     c_block = f'\nContract constraints:\n{c_lines}\n' if c_lines else ''
+    fix_rules = (
+        'Every fix must keep every contract constraint exactly (texts, ids, sizes, colors, counts, limits such as '
+        'no large white areas) and must not lower the frame rate (no blur or shadow on many shapes per frame).\n'
+        'Do not report a value that is correct for the state shown (a counter at 0 before any interaction, a time '
+        'near 0 at start).\n'
+    )
     if has_ref:
         prompt = (
-            'You are a strict visual QA reviewer for a web application.\n'
+            'You are a senior front-end designer doing the final visual review of a web page before it ships.\n'
             'Image 1 is the target visual reference. Image 2 is the live 1280x800 screenshot produced by the code.\n'
             f'Goal: {goal}\n{c_block}\n'
-            'Compare Image 2 against Image 1 and the contract. Report ONLY concrete, fixable visual defects '
-            '(missing wireframe/neon edges, missing grid axes, broken/inverted/self-intersecting polygons, '
-            'missing or unreadable HUD controls/values, blank canvas, severe palette or composition mismatch). '
-            'Do not fail for minor stylistic variations when the main structure, colors, and HUD are clean.\n'
-            'Set passed=true when Image 2 is clean and faithful to the target; set passed=false with specific, '
-            'actionable issues and fixes when real visual defects remain.'
+            'Review Image 2 in two parts.\n'
+            '1. Defects: blank or cut-off canvas, broken or self-intersecting geometry, stray lines or artifacts, '
+            'elements that overlap or overflow, unreadable text, requested controls or values missing, and clear '
+            'departures from the composition, palette or style of Image 1.\n'
+            '2. Finish: the concrete improvements a skilled front-end developer would still make to match Image 1 '
+            'and the goal, for example labels, visual hierarchy, spacing and alignment, depth and glow.\n'
+            + fix_rules +
+            'Set passed=true when there is no defect and a careful developer would ship Image 2 as it is. Otherwise '
+            'set passed=false; list each defect or missing finish in issues, tied to what is visible, and one '
+            'concrete code-level change per issue in fixes. At most 4 issues, most important first.'
         )
     else:
         prompt = (
-            'You are a strict visual QA reviewer for a web application.\n'
-            'This image is a live 1280x800 screenshot of the rendered web page.\n'
+            'You are a senior front-end designer doing the final visual review of a web page before it ships.\n'
+            'This image is a live 1280x800 screenshot of the rendered page.\n'
             f'Goal: {goal}\n{c_block}\n'
-            'Inspect the rendered screenshot against the goal and constraints. Report ONLY concrete, fixable '
-            'visual defects (blank or cut-off canvas, broken/inverted/self-intersecting 3D geometry, missing '
-            'requested wireframe edges or grid axes, unreadable/overlapping HUD or missing slider values/labels, '
-            'severe mismatch with requested palette or visual polish). '
-            'Do not fail for minor taste differences when the render is clean and complete.\n'
-            'Set passed=true when the page looks clean and matches the contract; set passed=false with specific, '
-            'actionable issues and fixes when real visual defects remain.'
+            'Review it in two parts.\n'
+            '1. Defects: blank or cut-off canvas, broken or self-intersecting geometry, stray lines or artifacts '
+            '(for example lines shooting to a corner or across the scene), elements that overlap or overflow, '
+            'unreadable text, requested controls or values missing.\n'
+            '2. Finish: compared with what a skilled front-end developer would ship for this goal, the concrete '
+            'improvements still missing, for example a title or labels that make a panel readable at a glance, '
+            'clear visual hierarchy, spacing and alignment, depth and glow consistent with the requested palette, '
+            'a scene that looks empty or flat.\n'
+            + fix_rules +
+            'Set passed=true when there is no defect and a careful developer would ship the page as it is. '
+            'Otherwise set passed=false; list each defect or missing finish in issues, tied to what is visible, '
+            'and one concrete code-level change per issue in fixes. At most 4 issues, most important first.'
         )
 
     parts: list[dict[str, Any]] = [{'type': 'text', 'text': prompt}]
@@ -251,7 +267,7 @@ def review(
             REVIEW_SCHEMA,
             tool='visual_review',
             model=use_model,
-            max_tokens=1024,
+            max_tokens=2048,
             temperature=0.1,
             timeout=timeout,
         )
@@ -283,8 +299,8 @@ def review(
     tokens = int(used.get('prompt', 0) + used.get('completion', 0))
     passed = bool(data.get('passed'))
     summary = str(data.get('summary') or '').strip()[:300]
-    issues = [str(i).strip()[:200] for i in (data.get('issues') or []) if str(i).strip()][:6]
-    fixes = [str(f).strip()[:200] for f in (data.get('fixes') or []) if str(f).strip()][:6]
+    issues = [str(i).strip()[:400] for i in (data.get('issues') or []) if str(i).strip()][:6]
+    fixes = [str(f).strip()[:400] for f in (data.get('fixes') or []) if str(f).strip()][:6]
     # If the model set passed=false without naming any issue, do not loop blindly
     if not passed and not issues and not fixes:
         passed = True
@@ -301,9 +317,9 @@ def review(
 def format_repair(result: dict[str, Any], has_reference: bool = False) -> str:
     """Format a concise repair prompt for the local coding executor from a failed visual review."""
     head = (
-        'All functional checks pass, but a visual review of the live 1280x800 screenshot against the '
+        'All functional checks pass. A visual review of the live 1280x800 screenshot against the '
         + ('reference image and contract ' if has_reference else 'contract ')
-        + 'found visual defects:'
+        + 'suggests these fixes and finishing touches:'
     )
     lines = [head]
     if result.get('summary'):
@@ -313,7 +329,8 @@ def format_repair(result: dict[str, Any], has_reference: bool = False) -> str:
     for fix in result.get('fixes') or []:
         lines.append(f'- Fix: {fix}')
     lines.append(
-        'Fix these visual defects with targeted edits while keeping all functional checks and the 40 FPS '
-        'frame rate passing, then call finish again.'
+        'Check each item against the code and the contract first. Fix the real defects and apply the finishing '
+        'touches that keep every constraint exactly (texts, ids, sizes, colors, counts, limits) and the 40 FPS '
+        'frame rate; skip any item that is wrong or conflicts with the contract. Then call finish again.'
     )
     return '\n'.join(lines)

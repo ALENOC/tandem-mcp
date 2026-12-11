@@ -119,7 +119,8 @@ _AUTO_RULE_FIRST_TURN = (
 AUTONOMOUS_GUIDE = '''Tandem (autonomous): a free local model writes and checks code for you. Your output tokens are the cost to save.
 - New code or edits over 30 lines: call delegate ONCE before reading or writing sources. Give goal, write_globs,
   atomic constraints (exact names, values, colors), and verify_commands that fail until done: a test/script, or for
-  a web page tandem:ui_test (window.app with named fields, js steps, under 20 steps, no time-window asserts).
+  a web page tandem:ui_test (window.app with named fields, js steps, under 20 steps, no time-window asserts,
+  numbers compared as numbers, not strings).
 - The local model does only what the contract says: write it in the user's language, keep labels verbatim, and for
   UI state exact palette, layout, edges and finish (or pass reference_image).
 - delegate blocks until checks pass (max 1 hour); waiting costs you nothing.

@@ -6,13 +6,13 @@
 \usepackage[margin=1.55cm]{geometry}
 \usepackage{graphicx,booktabs,tabularx,enumitem,microtype,xcolor}
 \usepackage[hidelinks]{hyperref}
-\hypersetup{pdftitle={Architettura di Tandem MCP 4.3.0},pdfauthor={Alessandro Nocentini (ALENOC)},pdflang={it}}
+\hypersetup{pdftitle={Architettura di Tandem MCP 4.4.0},pdfauthor={Alessandro Nocentini (ALENOC)},pdflang={it}}
 \setlist{nosep,leftmargin=1.2em}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{2.8pt}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 
-\title{\vspace{-1.8em}Architettura di Tandem MCP\\\large Versione 4.3.0: orchestratore cloud, esecutore locale}
+\title{\vspace{-1.8em}Architettura di Tandem MCP\\\large Versione 4.4.0: orchestratore cloud, esecutore locale}
 \author{Alessandro Nocentini (ALENOC)\\\small\url{https://github.com/ALENOC/tandem-mcp}}
 \date{Novembre 2026}
 
@@ -66,7 +66,7 @@ Modulo & Compito\\
 \item \textbf{Revisione visiva (0 codice cloud):} superati i controlli funzionali e gli FPS, se è disponibile un VLM
   locale (\code{TANDEM_MODEL_VISION} o un VLM già caricato con \code{TANDEM_VISUAL_REVIEW=auto}), \code{visual_review.py}
   esegue una critica stateless confrontando lo screenshot con contratto ed eventuale \code{reference_image}, rimandando
-  correzioni concrete nel ciclo locale (\code{TANDEM_MAX_VISUAL_REPAIRS=2}) senza alterare la cache KV del coding. Con
+  difetti e rifiniture di uno sviluppatore attento nel ciclo locale (\code{TANDEM_MAX_VISUAL_REPAIRS=3}) senza alterare la cache KV del coding. Con
   \code{TANDEM_RECEIPT_SCREENSHOT=1} le ricevute web allegano lo screenshot come \code{ImageContent} MCP: l'orchestratore
   può verificare la resa e mandare un breve \code{job_continue(hint)} senza scrivere codice.
 \item \textbf{Profilo autonomo} (\code{TANDEM_PROFILE=autonomous}): quattro tool. \code{delegate} resta in
