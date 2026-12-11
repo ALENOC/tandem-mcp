@@ -88,15 +88,18 @@ Module & Responsibility\\
 \end{itemize}
 
 \section{Measured savings}
-With Opus 5.5 as the orchestrator and the autonomous profile (4.3.0 campaign, five tasks, three pairs each, 15
-attempts per arm), the direct arm delivered 15/15 results in budget and Tandem 14/15. Tandem cut total cloud spend by
-53\% and cloud cost per success by 50\% (\$0.144 vs \$0.285), with 71\% fewer output tokens. Medium and large tasks
-saved 42\% to 58\% per success; the 5-line fix cost 42\% more (about 7\% more without one attempt on a cold cloud
-prompt cache) and stays direct. Median Tandem time was 2.6 to 10 min on medium and large tasks, against 48 s to
-2.3 min direct. The one Tandem miss is a portal with too many near-white pixels for the evaluator. The pair-1 pages
-shown in the README run at 60 FPS; direct pages have more visual polish. A first Tandem pass, superseded after a fix to pixel
-regions in \code{tandem:ui_test}, gave 14/15 at \$0.149 per success (-48\%). Local model: Qwen4 35B A3B
-(\code{qwen4-35b-a3b-gsq-rco-iq3_xxs}, text only) on Strata with a 262,144-token context, on an AMD Radeon RX 6800
-series GPU (16 GB). Details: \code{docs/BENCHMARKS.md} and \url{https://alenoc.github.io/tandem-mcp/}.
+With Opus 5.5 as the orchestrator and the autonomous profile (4.4.0 benchmark, five tasks, three pairs each, 15
+attempts per arm), the direct arm delivered 14/15 results in budget and Tandem 15/15. Tandem cut total cloud spend by
+49\% and cloud cost per success by 53\% (\$0.136 vs \$0.288), with 69\% fewer output tokens. Medium and large tasks
+saved 42\% to 66\% per success; the 5-line fix cost 42\% more and stays direct. Median Tandem time was 2.7 to 18 min
+on medium and large tasks, against 48 s to 1.9 min direct; all 15 Tandem attempts took 114 min, the direct ones 15 min.
+The direct miss is an orbital page whose trails toggle changed too few pixels for the evaluator. The first three tasks
+ran on Tandem 4.3.0 with a text-only local model. The orbital and portal tasks were rerun with vision on Tandem 4.4.0,
+where the local model also looks at the live screenshot and sends fixes back. That review never passed a page, found
+real defects the checks do not see (and made some false claims), and costs local time only. Direct is still richer on
+orbital pair 1. Three fixes (Strata 502 budget, clicks on a point in \code{tandem:ui_test}, receipt note) came after
+the run. Local model: Qwen4 35B A3B (\code{qwen4-35b-a3b-gsq-rco-iq3_xxs}) on Strata with a 262,144-token context,
+on an AMD Radeon RX 6800 series GPU (16 GB). Details: \code{docs/BENCHMARKS.md} and
+\url{https://alenoc.github.io/tandem-mcp/}.
 
 \end{document}

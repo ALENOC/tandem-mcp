@@ -5,12 +5,25 @@
 ### Local visual review
 - **Defects plus finish:** the local review now acts as a front-end designer: besides defects (blank canvas, broken geometry, stray lines, overlaps, unreadable text, missing controls) it asks for the finish a careful developer would ship (titles and labels, hierarchy, spacing, depth and glow, an empty or flat scene). Every fix must keep the contract constraints and the frame rate, and a value that is correct for the state shown is not reported.
 - **The executor checks each item:** the repair message lists the fixes and finishing touches, and tells the executor to check each against the code and the contract and to skip any that is wrong or conflicts with the contract.
-- **More rounds, bigger reply:** `TANDEM_MAX_VISUAL_REPAIRS` defaults to 3 (cap 5 unchanged) and the review reply budget is 2048 tokens; each issue or fix keeps up to 400 characters (200 before), so a concrete fix is not cut in half. The review still never blocks acceptance.
+- **No stale critique in the receipt:** an accepted job whose last visual review failed used to quote that review to the orchestrator, although the executor had already changed the page after it. In the benchmark run Opus took two such notes for open defects and spent a `job_continue` on each. The receipt now says how many local rounds of fixes were applied, and the attached screenshot shows the final page.
+- **More rounds, bigger reply:** `TANDEM_MAX_VISUAL_REPAIRS` defaults to 3 (cap 5 unchanged) and the review reply budget is 4096 tokens; each issue or fix keeps up to 400 characters (200 before), so a concrete fix is not cut in half. The review still never blocks acceptance.
+
+### Local model calls
+- **A cut reply gets a larger budget on Strata too:** Strata refuses a structured reply that runs out of the output budget with HTTP 502 (`finish_reason=length`). Tandem took it for a short outage and asked again up to three times with the same budget, which was cut again. It now asks once more with a larger budget, as it already did for a plain reply cut off by the budget. In the benchmark run 7 of the 22 visual review requests were such repeats.
+
+### UI tests
+- **Click on a point:** a `tandem:ui_test` click step takes a point `[x, y]` of the view (fractions 0-1 or pixels) besides a selector, and sends real mouse events there, so `pointerdown` and `click` listeners of a canvas fire. A malformed click target is refused when the contract is written. In the benchmark the orchestrator wrote such a step for a canvas click and the local model reported the check as one honest code cannot pass.
 
 ### Honest checks
 - **No faked results:** the executor is told to make checks pass with code that works for a real user, never by redefining native properties or browser APIs, special-casing the test input or hard-coding an expected value, and to call finish with `blocked` when a check cannot pass with honest code. In a test run the local model had overridden a range input's `value` so that a check expecting the string `"1.0"` passed, which left the slider dead for a real user.
 - **Numbers as numbers:** the autonomous guide asks the orchestrator to compare numbers as numbers in `tandem:ui_test` steps (a range input set to 1.0 reads `"1"`).
 - `tests/test_agent_fixes.py` now exits with an error when a check fails, so CI sees it.
+
+### Benchmark
+- **Rerun with vision:** the orbital and portal tasks were run again, both arms, on Tandem 4.4.0 (commit `68f2845`) with Strata started with `--vision`, so the local model could review screenshots. The old orbital and portal results were removed from the repository (they stay in git history). Py discount, cron and boids are unchanged from 4.3.0 (text only). Run `20261211-083753_strata_qwen4_vision`.
+- **Headline (5 tasks, 15 attempts per arm):** Direct 14/15 at `$0.288` per success, Tandem 15/15 at `$0.136`: -53% per success, -49% total spend, -69% cloud output tokens. Orbital -66%, portal -64%. Direct lost orbital pair 1 (trails toggle check); Tandem takes 114 min against 15 min.
+- **Visual review:** 5 of 6 Tandem jobs ran all 3 rounds; the reviewer never passed a page and found real defects (a wrapped button label, a square crystal, a dark triangle in the portal core) but also made false claims, which the executor skipped. Direct is still richer on orbital pair 1; Tandem orbital pair 1 ended blocked on a canvas click before any review.
+- **Three fixes came after the run** and the benchmark did not run with them: the larger budget on a repeated Strata 502, clicks on a point in `tandem:ui_test`, and the receipt note about local rounds applied.
 
 ## 4.3.0
 

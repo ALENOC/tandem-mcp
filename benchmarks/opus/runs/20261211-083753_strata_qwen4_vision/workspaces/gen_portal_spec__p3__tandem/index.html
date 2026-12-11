@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON PORTAL 3D</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #02030a;
+    font-family: "Segoe UI", Arial, sans-serif;
+  }
+  #c {
+    position: fixed;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+  #hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    padding: 14px 18px;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 14px;
+    color: #cfeaff;
+    min-width: 220px;
+    box-shadow: 0 0 24px rgba(0, 240, 255, 0.12);
+  }
+  #hud h1 {
+    margin: 0 0 8px 0;
+    font-size: 16px;
+    letter-spacing: 2px;
+    color: #7df6ff;
+    text-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+  }
+  #hud .stats {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #9fd8ff;
+  }
+  #hud .row {
+    margin-top: 10px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  #hud button {
+    background: rgba(0, 240, 255, 0.12);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    color: #aef4ff;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  #hud button:hover {
+    background: rgba(0, 240, 255, 0.22);
+  }
+  #hud .sliderRow {
+    margin-top: 10px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #speed {
+    width: 120px;
+    accent-color: #ff3df0;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <h1>NEON PORTAL 3D</h1>
+  <div class="stats">
+    <div id="fps">FPS: 0</div>
+    <div id="polys">POLYS: 0</div>
+    <div id="parts">PARTS: 110</div>
+  </div>
+  <div class="row">
+    <button id="btnPause">Pause</button>
+    <button id="btnOrbit">Orbit ON</button>
+    <button id="btnReset">Reset</button>
+  </div>
+  <div class="sliderRow">
+    <span>Speed</span>
+    <input type="range" id="speed" min="0.2" max="3.0" step="0.1" value="1.0">
+    <span id="speedLabel">1.0x</span>
+  </div>
+</div>
+<script src="engine3d.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

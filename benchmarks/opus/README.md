@@ -11,7 +11,7 @@ cd benchmarks/opus
 # Standard campaign (live 1280x800 screenshot attached on web receipts; local VLM auto-used if loaded):
 ../../.venv/bin/python run_pair.py --pairs 3 --tag strata_qwen4
 
-# One arm only (the 4.3.0 Tandem arm was rerun this way after a fix):
+# One arm only (a Tandem arm can be rerun alone after a fix):
 ../../.venv/bin/python run_pair.py --pairs 3 --arms tandem --tag strata_qwen4_tandem
 
 # Explicit orchestrator effort and local context size:
@@ -51,6 +51,6 @@ Infrastructure failures (no result from `claude`, or an API, overload, rate-limi
 
 ## Results
 
-The 4.3.0 campaign: [`REEVAL_STRATA.json`](REEVAL_STRATA.json) takes the Direct arm from `runs/20261210-222916_strata_qwen4` and the Tandem arm from `runs/20261211-030604_strata_qwen4_tandem`. The first Tandem pass of the first run is marked `superseded` in its `results.json` and re-evaluated apart in [`REEVAL_STRATA_FIRST_PASS.json`](REEVAL_STRATA_FIRST_PASS.json).
+The 4.4.0 report: [`REEVAL_STRATA.json`](REEVAL_STRATA.json) takes `gen_orbital` and `gen_portal_spec` (both arms) from `runs/20261211-083753_strata_qwen4_vision`, run with Strata started with `--vision`, so the local model accepts images and can review screenshots. For `py_discount`, `py_cron` and `web_boids` it takes the Direct arm from `runs/20261210-222916_strata_qwen4` and the Tandem arm from `runs/20261211-030604_strata_qwen4_tandem`. The old orbital and portal records were removed from those two runs (see `removed_tasks` in their `results.json`); they stay in git history. The first Tandem pass of the first run is marked `superseded` in its `results.json` and re-evaluated apart in [`REEVAL_STRATA_FIRST_PASS.json`](REEVAL_STRATA_FIRST_PASS.json).
 
 Each run keeps `results.json` (cost, tokens, tools used, local job metrics, evaluator verdict), the full `claude -p` transcripts, captured screenshots, and the produced files. The Tandem code snapshot and job stores are not committed.

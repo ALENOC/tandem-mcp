@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Portal 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 45%, #1a1036 0%, #0b0820 45%, #030308 100%); }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #hud {
+    position: fixed; top: 16px; left: 16px; padding: 14px 16px; min-width: 230px;
+    color: #dff6ff; font: 12px/1.4 "Segoe UI", system-ui, sans-serif;
+    background: rgba(40, 30, 80, 0.28); border: 1px solid rgba(140, 220, 255, 0.22);
+    border-radius: 14px; backdrop-filter: blur(10px) saturate(140%);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.45), inset 0 0 18px rgba(120,80,255,0.08);
+    user-select: none;
+  }
+  #hud h1 { margin: 0 0 8px; font-size: 15px; letter-spacing: 3px; font-weight: 700;
+    color: #9ff0ff; text-shadow: 0 0 6px rgba(0,220,255,0.55); }
+  .stats { display: flex; gap: 12px; margin-bottom: 10px; font-family: ui-monospace, Consolas, monospace; }
+  .stats b { color: #ff8cf0; font-weight: 600; }
+  .btns { display: flex; gap: 6px; margin-bottom: 10px; }
+  button {
+    flex: 1; padding: 6px 8px; cursor: pointer; color: #e8fbff; font: 600 11px system-ui, sans-serif;
+    background: rgba(90, 200, 255, 0.10); border: 1px solid rgba(120, 220, 255, 0.35);
+    border-radius: 8px; transition: background .15s, box-shadow .15s;
+  }
+  button:hover { background: rgba(90, 200, 255, 0.22); box-shadow: 0 0 8px rgba(0,220,255,0.3); }
+  .row { display: flex; align-items: center; gap: 8px; }
+  input[type=range] { flex: 1; accent-color: #c06bff; }
+  #spdv { width: 34px; text-align: right; font-family: ui-monospace, Consolas, monospace; color: #9ff0ff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <h1>NEON PORTAL 3D</h1>
+  <div class="stats">
+    <span>FPS <b id="fps">0</b></span>
+    <span>POLYS <b id="polys">0</b></span>
+    <span>PARTS <b id="parts">0</b></span>
+  </div>
+  <div class="btns">
+    <button id="btnPause">Pause</button>
+    <button id="btnOrbit">Orbit ON</button>
+    <button id="btnReset">Reset</button>
+  </div>
+  <div class="row">
+    <span>Speed</span>
+    <input id="speed" type="range" min="0.2" max="3.0" step="0.1" value="1.0">
+    <span id="spdv">1.0</span>
+  </div>
+</div>
+<script>
+(() => {
+'use strict';
+// ---------------- math ----------------
+const V = (x, y, z) => ({ x, y, z });
+const sub = (a, b) => V(a.x - b.x, a.y - b.y, a.z - b.z);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a, b) => V(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+const norm = a => { const l = Math.hypot(a.x, a.y, a.z) || 1; return V(a.x / l, a.y / l, a.z / l); };
+const rotY = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return V(p.x * c + p.z * s, p.y, -p.x * s + p.z * c); };
+const rotX = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return V(p.x, p.y * c - p.z * s, p.y * s + p.z * c); };
+const rotZ = (p, a) => { const c = Math.cos(a), s = Math.sin(a); return V(p.x * c - p.y * s, p.x * s + p.y * c, p.z); };
+
+// ---------------- canvas ----------------
+const cvs = document.getElementById('c');
+const ctx = cvs.getContext('2d');
+let W = 0, H = 0, DPR = 1, F = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  F = (H / 2) / Math.tan((55 * Math.PI / 180) / 2);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------------- camera ----------------
+const cam = { eye: V(0, 0, 0), right: V(1, 0, 0), up: V(0, 1, 0), fwd: V(0, 0, 1) };
+const NEAR = 0.2;
+function setCamera(eye, target) {
+  cam.eye = eye;
+  cam.fwd = norm(sub(target, eye));
+  cam.right = norm(cross(V(0, 1, 0), cam.fwd));
+  cam.up = cross(cam.fwd, cam.right);
+}
+function toCam(p) {
+  const d = sub(p, cam.eye);
+  return V(dot(d, cam.right), dot(d, cam.up), dot(d, cam.fwd));
+}
+const proj = c => ({ x: W / 2 + c.x * F / c.z, y: H / 2 - c.y * F / c.z, z: c.z });
+const LIGHT = norm(V(0.4, 0.9, 0.5));
+
+// ---------------- scene: boxes (6 boxes x 6 faces = 36) ----------------
+function makeBox(cx, cy, cz, sx, sy, sz, base, edge) {
+  const hx = sx / 2, hy = sy / 2, hz = sz / 2, faces = [];
+  const axes = [
+    [V(1, 0, 0), V(0, hy, 0), V(0, 0, hz), hx], [V(-1, 0, 0), V(0, hy, 0), V(0, 0, hz), hx],
+    [V(0, 1, 0), V(hx, 0, 0), V(0, 0, hz), hy], [V(0, -1, 0), V(hx, 0, 0), V(0, 0, hz), hy],
+    [V(0, 0, 1), V(hx, 0, 0), V(0, hy, 0), hz], [V(0, 0, -1), V(hx, 0, 0), V(0, hy, 0), hz],
+  ];
+  for (const [n, u, v, h] of axes) {
+    const c = V(cx + n.x * h, cy + n.y * h, cz + n.z * h);
+    const pts = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) =>
+      V(c.x + u.x * a + v.x * b, c.y + u.y * a + v.y * b, c.z + u.z * a + v.z * b));
+    faces.push({ pts, n, center: c, base, edge });
+  }
+  return faces;
+}
+const boxFaces = [
+  ...makeBox(0, 0.25, 0, 10, 0.5, 6, [28, 22, 58], [0, 220, 255]),      // platform tier 1
+  ...makeBox(0, 0.75, 0, 7, 0.5, 4.5, [36, 26, 70], [190, 90, 255]),    // platform tier 2
+  ...makeBox(-2.3, 3.5, 0, 0.8, 5, 0.8, [34, 24, 66], [0, 220, 255]),   // left pillar
+  ...makeBox(2.3, 3.5, 0, 0.8, 5, 0.8, [34, 24, 66], [0, 220, 255]),    // right pillar
+  ...makeBox(0, 6.3, 0, 5.8, 0.6, 1.1, [40, 26, 74], [255, 80, 210]),   // lintel
+  ...makeBox(0, 6.9, 0, 3.2, 0.6, 0.8, [44, 28, 80], [190, 90, 255]),   // crown cap
+];
+
+// ---------------- crystals (6 octahedra x 8 = 48 tris) ----------------
+const OCT_V = [V(0, 1.4, 0), V(0, -1.4, 0), V(1, 0, 0), V(0, 0, 1), V(-1, 0, 0), V(0, 0, -1)];
+const OCT_F = [[0, 2, 3], [0, 3, 4], [0, 4, 5], [0, 5, 2], [1, 3, 2], [1, 4, 3], [1, 5, 4], [1, 2, 5]];
+const crystalCols = [[0, 230, 255], [255, 70, 200], [170, 90, 255], [0, 230, 255], [255, 70, 200], [170, 90, 255]];
+
+// ---------------- stars & particles ----------------
+let rngSeed = 1337;
+const rnd = () => ((rngSeed = (rngSeed * 1664525 + 1013904223) >>> 0) / 4294967296);
+const stars = [];
+for (let i = 0; i < 180; i++) {
+  const th = rnd() * Math.PI * 2, y = rnd() * 1.1 - 0.15;
+  const r = Math.sqrt(Math.max(0, 1 - y * y));
+  stars.push({ d: V(Math.cos(th) * r, y, Math.sin(th) * r), s: 0.5 + rnd() * 1.2,
+    ph: rnd() * Math.PI * 2, f: 0.8 + rnd() * 2.5, b: 0.25 + rnd() * 0.55,
+    hue: rnd() < 0.7 ? [210, 235, 255] : (rnd() < 0.5 ? [255, 160, 240] : [140, 230, 255]) });
+}
+const PARTS = 110;
+const particles = [];
+function spawnParticle(p, initial) {
+  const a = rnd() * Math.PI * 2, r = 0.3 + rnd() * 3.6;
+  p.x = Math.cos(a) * r; p.z = Math.sin(a) * r * 0.7;
+  p.y = initial ? 1 + rnd() * 7 : 1 + rnd() * 0.5;
+  p.vy = 0.5 + rnd() * 1.1; p.ph = rnd() * 6.28; p.sz = 0.8 + rnd() * 1.4;
+  p.col = rnd() < 0.5 ? [0, 220, 255] : (rnd() < 0.5 ? [255, 90, 220] : [180, 110, 255]);
+}
+for (let i = 0; i < PARTS; i++) { const p = {}; spawnParticle(p, true); particles.push(p); }
+const initialParticles = particles.map(p => ({ ...p }));
+
+// ---------------- state ----------------
+const state = { paused: false, orbit: true, speed: 1.0, simT: 0, camT: 0 };
+const ui = {
+  pause: document.getElementById('btnPause'), orbit: document.getElementById('btnOrbit'),
+  reset: document.getElementById('btnReset'), speed: document.getElementById('speed'),
+  spdv: document.getElementById('spdv'), fps: document.getElementById('fps'),
+  polys: document.getElementById('polys'), parts: document.getElementById('parts'),
+};
+function syncUI() {
+  ui.pause.textContent = state.paused ? 'Play' : 'Pause';
+  ui.orbit.textContent = state.orbit ? 'Orbit ON' : 'Orbit OFF';
+  ui.speed.value = state.speed.toFixed(1);
+  ui.spdv.textContent = state.speed.toFixed(1);
+}
+ui.pause.onclick = () => { state.paused = !state.paused; syncUI(); };
+ui.orbit.onclick = () => { state.orbit = !state.orbit; syncUI(); };
+ui.speed.oninput = () => { state.speed = Math.min(3, Math.max(0.2, parseFloat(ui.speed.value) || 1)); syncUI(); };
+ui.reset.onclick = () => {
+  state.paused = false; state.orbit = true; state.speed = 1.0; state.simT = 0; state.camT = 0;
+  initialParticles.forEach((p, i) => Object.assign(particles[i], p));
+  syncUI();
+};
+syncUI();
+
+// ---------------- rendering helpers ----------------
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+
+function drawBackground() {
+  const g = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
+  g.addColorStop(0, '#1b1038'); g.addColorStop(0.45, '#0c0822'); g.addColorStop(1, '#020206');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+function drawStars(t) {
+  ctx.globalCompositeOperation = 'lighter';
+  for (const s of stars) {
+    const c = V(dot(s.d, cam.right), dot(s.d, cam.up), dot(s.d, cam.fwd));
+    if (c.z <= 0.05) continue;
+    const x = W / 2 + c.x * F / c.z, y = H / 2 - c.y * F / c.z;
+    if (x < -5 || x > W + 5 || y < -5 || y > H + 5) continue;
+    const tw = 0.5 + 0.5 * Math.sin(t * s.f + s.ph);
+    const a = s.b * (0.35 + 0.65 * tw);
+    ctx.fillStyle = rgba(s.hue, a * 0.18);
+    ctx.beginPath(); ctx.arc(x, y, s.s * 2.6, 0, 6.283); ctx.fill();
+    ctx.fillStyle = rgba(s.hue, a);
+    ctx.beginPath(); ctx.arc(x, y, s.s * 0.7, 0, 6.283); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function clipLine(a, b) { // camera-space near-plane clip
+  if (a.z < NEAR && b.z < NEAR) return null;
+  if (a.z < NEAR) { const t = (NEAR - a.z) / (b.z - a.z); a = V(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, NEAR); }
+  if (b.z < NEAR) { const t = (NEAR - b.z) / (a.z - b.z); b = V(b.x + (a.x - b.x) * t, b.y + (a.y - b.y) * t, NEAR); }
+  return [proj(a), proj(b)];
+}
+
+function drawGrid(scroll) {
+  const EXT = 40, STEP = 2, off = scroll % STEP;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineWidth = 1;
+  const line = (p0, p1, col) => {
+    const seg = clipLine(toCam(p0), toCam(p1));
+    if (!seg) return;
+    const g = ctx.createLinearGradient(seg[0].x, seg[0].y, seg[1].x, seg[1].y);
+    const fa = z => Math.max(0, Math.min(1, 1.25 - z / 34)) * 0.38;
+    g.addColorStop(0, rgba(col, fa(seg[0].z))); g.addColorStop(1, rgba(col, fa(seg[1].z)));
+    ctx.strokeStyle = g;
+    ctx.beginPath(); ctx.moveTo(seg[0].x, seg[0].y); ctx.lineTo(seg[1].x, seg[1].y); ctx.stroke();
+  };
+  for (let i = -EXT; i <= EXT; i += STEP) {
+    line(V(i, 0, -EXT), V(i, 0, EXT), [170, 80, 255]);           // static lines along z
+    const z = i + off;                                            // scrolling cross lines
+    line(V(-EXT, 0, z), V(EXT, 0, z), [0, 200, 255]);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ---------------- frame ----------------
+let last = performance.now(), fpsAcc = 0, fpsFrames = 0, fpsShown = 0;
+function frame(now) {
+  const rawDt = Math.min(0.05, (now - last) / 1000); last = now;
+  fpsAcc += rawDt; fpsFrames++;
+  if (fpsAcc >= 0.5) { fpsShown = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; }
+
+  const dt = state.paused ? 0 : rawDt * state.speed;
+  state.simT += dt;
+  if (state.orbit) state.camT += dt;           // camera + grid only advance when orbiting
+  const t = state.simT, ct = state.camT;
+
+  // particles
+  if (dt > 0) for (const p of particles) {
+    p.y += p.vy * dt;
+    p.x += Math.sin(t * 1.3 + p.ph) * 0.15 * dt;
+    if (p.y > 8.5) spawnParticle(p, false);
+  }
+
+  // camera orbit
+  const ang = ct * 0.25 + 0.35;
+  const rad = 15 + Math.sin(ct * 0.17) * 1.5;
+  setCamera(V(Math.sin(ang) * rad, 4.6 + Math.sin(ct * 0.21) * 1.2, Math.cos(ang) * rad), V(0, 3.0, 0));
+
+  drawBackground();
+  drawStars(t);
+  drawGrid(ct * 1.6);
+
+  const items = [];
+  let polyCount = 0;
+
+  // solid polygons
+  const pushPoly = (pts, n, center, base, edge, alpha, edgeA) => {
+    if (dot(n, sub(center, cam.eye)) >= 0) return;               // backface cull
+    const cs = pts.map(toCam);
+    if (cs.some(c => c.z < NEAR)) return;
+    const ps = cs.map(proj);
+    const z = cs.reduce((s, c) => s + c.z, 0) / cs.length;
+    const lit = 0.3 + 0.7 * Math.max(0, dot(n, LIGHT));
+    polyCount++;
+    items.push({ z, draw() {
+      ctx.beginPath(); ctx.moveTo(ps[0].x, ps[0].y);
+      for (let i = 1; i < ps.length; i++) ctx.lineTo(ps[i].x, ps[i].y);
+      ctx.closePath();
+      ctx.fillStyle = rgba([base[0] * lit, base[1] * lit, base[2] * lit], alpha);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = rgba(edge, edgeA * 0.22); ctx.lineWidth = 4; ctx.stroke();
+      ctx.strokeStyle = rgba(edge, edgeA); ctx.lineWidth = 1; ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    } });
+  };
+  for (const f of boxFaces) pushPoly(f.pts, f.n, f.center, f.base, f.edge, 1, 0.7);
+
+  // crystals
+  for (let k = 0; k < 6; k++) {
+    const a = t * 0.6 + k * Math.PI / 3;
+    const c = V(Math.cos(a) * 4.4, 3.4 + Math.sin(t * 1.4 + k) * 0.45, Math.sin(a) * 4.4);
+    const spin = t * 1.6 + k, tilt = 0.3 * Math.sin(t * 0.9 + k);
+    const vs = OCT_V.map(v => { let p = V(v.x * 0.38, v.y * 0.38, v.z * 0.38);
+      p = rotX(rotY(p, spin), tilt); return V(p.x + c.x, p.y + c.y, p.z + c.z); });
+    const col = crystalCols[k];
+    for (const fi of OCT_F) {
+      const pts = fi.map(i => vs[i]);
+      const cen = V((pts[0].x + pts[1].x + pts[2].x) / 3, (pts[0].y + pts[1].y + pts[2].y) / 3, (pts[0].z + pts[1].z + pts[2].z) / 3);
+      const n = norm(sub(cen, c));
+      pushPoly(pts, n, cen, [col[0] * 0.55, col[1] * 0.55, col[2] * 0.55], col, 0.85, 0.85);
+    }
+  }
+
+  // portal core (between pillars, centre at y=3.5)
+  const PC = V(0, 3.5, 0);
+  {
+    const cc = toCam(PC);
+    if (cc.z > NEAR) {
+      const p = proj(cc), s = F / cc.z;
+      const pulse = 1 + 0.06 * Math.sin(t * 3);
+      items.push({ z: cc.z, draw() {
+        ctx.globalCompositeOperation = 'lighter';
+        // soft disc, oriented by the view angle (portal faces ±z)
+        const face = Math.abs(dot(V(0, 0, 1), norm(sub(cam.eye, PC))));
+        ctx.save(); ctx.translate(p.x, p.y); ctx.scale(Math.max(0.15, face), 1);
+        const R = 1.25 * s * pulse;
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+        g.addColorStop(0, 'rgba(255,240,255,0.55)');
+        g.addColorStop(0.08, 'rgba(230,140,255,0.35)');
+        g.addColorStop(0.35, 'rgba(140,70,255,0.18)');
+        g.addColorStop(0.7, 'rgba(0,170,255,0.08)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fill();
+        // swirl arcs
+        ctx.lineWidth = Math.max(1, 0.03 * s);
+        for (let i = 0; i < 3; i++) {
+          ctx.strokeStyle = i % 2 ? 'rgba(0,220,255,0.28)' : 'rgba(255,90,220,0.28)';
+          ctx.beginPath(); ctx.arc(0, 0, R * (0.3 + i * 0.18), t * (1.5 + i * 0.4) + i * 2, t * (1.5 + i * 0.4) + i * 2 + 2.2); ctx.stroke();
+        }
+        // small bright core
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(1.2, 0.05 * s), 0, 6.283); ctx.fill();
+        ctx.restore();
+        ctx.globalCompositeOperation = 'source-over';
+      } });
+    }
+  }
+
+  // two counter-rotating rings, segmented so rotation is visible
+  const ring = (R, rot, tiltX, col, segs, gapEvery) => {
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      let p = V(Math.cos(a) * R, Math.sin(a) * R, 0);
+      p = rotX(rotZ(p, rot), tiltX);
+      pts.push(toCam(V(p.x + PC.x, p.y + PC.y, p.z + PC.z)));
+    }
+    for (let i = 0; i < segs; i++) {
+      if (i % gapEvery === gapEvery - 1) continue;
+      const a = pts[i], b = pts[i + 1];
+      if (a.z < NEAR || b.z < NEAR) continue;
+      const pa = proj(a), pb = proj(b), z = (a.z + b.z) / 2, w = F / z;
+      const bright = i % gapEvery === 0 ? 1 : 0.7;
+      items.push({ z, draw() {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = rgba(col, 0.12 * bright); ctx.lineWidth = Math.max(3, 0.16 * w);
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+        ctx.strokeStyle = rgba(col, 0.8 * bright); ctx.lineWidth = Math.max(1, 0.035 * w);
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+        ctx.globalCompositeOperation = 'source-over';
+      } });
+    }
+  };
+  ring(1.65, t * 0.9, 0.12 * Math.sin(t * 0.5), [0, 220, 255], 64, 8);
+  ring(1.35, -t * 1.3, -0.18 * Math.sin(t * 0.4), [255, 80, 215], 48, 6);
+
+  // particles
+  for (const p of particles) {
+    const c = toCam(V(p.x, p.y, p.z));
+    if (c.z < NEAR) continue;
+    const s = proj(c), sz = p.sz * F / c.z * 0.035;
+    const life = Math.min(1, (p.y - 1) / 1.2) * Math.max(0, Math.min(1, (8.5 - p.y) / 2));
+    const fl = 0.6 + 0.4 * Math.sin(t * 6 + p.ph);
+    items.push({ z: c.z, draw() {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = rgba(p.col, 0.12 * life * fl);
+      ctx.beginPath(); ctx.arc(s.x, s.y, Math.max(1.5, sz * 3), 0, 6.283); ctx.fill();
+      ctx.fillStyle = rgba(p.col, 0.85 * life * fl);
+      ctx.beginPath(); ctx.arc(s.x, s.y, Math.max(0.6, sz * 0.8), 0, 6.283); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    } });
+  }
+
+  // painter's algorithm: far to near
+  items.sort((a, b) => b.z - a.z);
+  for (const it of items) it.draw();
+
+  // soft vignette
+  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+  ui.fps.textContent = fpsShown;
+  ui.polys.textContent = polyCount + '/84';
+  ui.parts.textContent = PARTS;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

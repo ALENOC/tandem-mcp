@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON PORTAL 3D</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at 50% 45%, #0b1030 0%, #060818 55%, #02030a 100%);
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #cfe9ff;
+  }
+  #c {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+  #hud {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    padding: 14px 16px;
+    min-width: 220px;
+    background: rgba(255,255,255,0.08);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 14px;
+    color: #e8f4ff;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+    user-select: none;
+  }
+  #hud .title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    color: #00f0ff;
+    text-shadow: 0 0 8px rgba(0,240,255,0.6);
+  }
+  #hud .stats {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+    color: #9fd8ff;
+  }
+  #hud .stats b {
+    color: #ff2bd6;
+    font-weight: 700;
+  }
+  #hud .controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  #hud button {
+    flex: 1;
+    padding: 6px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    color: #e8f4ff;
+    background: rgba(138,92,255,0.18);
+    border: 1px solid rgba(138,92,255,0.5);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+  #hud button:hover {
+    background: rgba(0,240,255,0.22);
+    border-color: rgba(0,240,255,0.6);
+    box-shadow: 0 0 10px rgba(0,240,255,0.35);
+  }
+  #hud .speed {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: #9fd8ff;
+  }
+  #hud .speed label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  #hud .speed span {
+    color: #00f0ff;
+    font-weight: 700;
+  }
+  #hud input[type="range"] {
+    width: 100%;
+    accent-color: #ff2bd6;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="title">NEON PORTAL 3D</div>
+  <div class="stats">
+    <span>FPS <b id="fps">0</b></span>
+    <span>POLYS <b id="polys">0</b></span>
+    <span>PARTS <b id="parts">110</b></span>
+  </div>
+  <div class="controls">
+    <button id="pauseBtn">Pause</button>
+    <button id="orbitBtn">Orbit ON</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+  <div class="speed">
+    <label>Speed <span id="speedVal">1.0x</span></label>
+    <input type="range" id="speed" min="0.2" max="3.0" step="0.1" value="1.0">
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- exposed state ----------
+  var app = {
+    paused: false,
+    orbit: true,
+    speed: 1,
+    time: 0,
+    camAngle: 0.6,
+    gridOffset: 0,
+    ringA: 0,
+    ringB: 0,
+    stars: [],
+    particles: [],
+    counts: { boxFaces: 36, crystalTris: 48 }
+  };
+  window.app = app;
+
+  var START = { camAngle: 0.6, gridOffset: 0, time: 0 };
+
+  // ---------- canvas ----------
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+  var W = 0, H = 0, focal = 0;
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+    focal = Math.min(W, H) * 0.95;
+    buildBackground();
+  }
+  window.addEventListener("resize", resize);
+
+  // ---------- colors ----------
+  var CYAN = "#00f0ff";
+  var MAGENTA = "#ff2bd6";
+  var VIOLET = "#8a5cff";
+
+  function hexToRgb(h) {
+    var n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function shade(hex, inten, alpha) {
+    var c = hexToRgb(hex);
+    var r = Math.min(255, c[0] * inten) | 0;
+    var g = Math.min(255, c[1] * inten) | 0;
+    var b = Math.min(255, c[2] * inten) | 0;
+    return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+  }
+
+  // ---------- scene geometry ----------
+  var PC = [0, 2.4, 0]; // portal center
+
+  function makeBox(cx, cy, cz, w, h, d, color) {
+    var x0 = cx - w / 2, x1 = cx + w / 2;
+    var y0 = cy - h / 2, y1 = cy + h / 2;
+    var z0 = cz - d / 2, z1 = cz + d / 2;
+    var v = [
+      [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+      [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]
+    ];
+    var faces = [
+      [0, 1, 2, 3], [4, 5, 6, 7],
+      [0, 1, 5, 4], [3, 2, 6, 7],
+      [0, 3, 7, 4], [1, 2, 6, 5]
+    ];
+    var out = [];
+    for (var i = 0; i < faces.length; i++) {
+      out.push({ pts: faces[i].map(function (k) { return v[k]; }), color: color });
+    }
+    return out;
+  }
+
+  // exactly 6 boxes -> 36 faces
+  var boxes = [];
+  boxes = boxes.concat(makeBox(0, 0.3, 0, 7, 0.6, 5, VIOLET));   // platform tier 1
+  boxes = boxes.concat(makeBox(0, 0.9, 0, 5, 0.6, 3.5, VIOLET)); // platform tier 2
+  boxes = boxes.concat(makeBox(-2.2, 2.4, 0, 0.7, 2.4, 0.7, CYAN));   // pillar L
+  boxes = boxes.concat(makeBox(2.2, 2.4, 0, 0.7, 2.4, 0.7, CYAN));    // pillar R
+  boxes = boxes.concat(makeBox(0, 3.8, 0, 5.2, 0.6, 0.9, MAGENTA));   // lintel
+  boxes = boxes.concat(makeBox(0, 4.4, 0, 1.6, 0.7, 1.2, MAGENTA));   // crown cap (bottom flush on lintel top)
+
+  // ---------- crystals (octahedra) ----------
+  var crystals = [];
+  var CR = 0.42;
+  var eq = [[CR, 0, 0], [0, 0, CR], [-CR, 0, 0], [0, 0, -CR]];
+  var apexT = [0, CR, 0];
+  var apexB = [0, -CR, 0];
+  var octTris = [];
+  for (var i = 0; i < 4; i++) {
+    var a = eq[i], b = eq[(i + 1) % 4];
+    octTris.push([apexT, a, b]);
+    octTris.push([apexB, b, a]);
+  }
+  var crystalColors = [CYAN, MAGENTA, VIOLET, CYAN, MAGENTA, VIOLET];
+  for (var ci = 0; ci < 6; ci++) {
+    crystals.push({
+      phase: ci * (Math.PI * 2 / 6),
+      orbitR: 3.1,
+      orbitSpeed: 0.5,
+      spinSpeed: 1.4 + ci * 0.13,
+      bob: 0.35,
+      color: crystalColors[ci]
+    });
+  }
+
+  // ---------- stars ----------
+  for (var si = 0; si < 180; si++) {
+    app.stars.push({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.6 + Math.random() * 1.4,
+      base: 0.3 + Math.random() * 0.7,
+      freq: 1.5 + Math.random() * 4,
+      phase: Math.random() * Math.PI * 2,
+      hue: Math.random() < 0.5 ? CYAN : (Math.random() < 0.5 ? MAGENTA : VIOLET)
+    });
+  }
+
+  // ---------- particles ----------
+  for (var pi = 0; pi < 110; pi++) {
+    app.particles.push({
+      x0: (Math.random() - 0.5) * 3.0,
+      z0: (Math.random() - 0.5) * 1.2,
+      phase: Math.random() * 5,
+      vy: 0.6 + Math.random() * 0.9,
+      range: 4.2,
+      size: 0.03 + Math.random() * 0.05,
+      color: Math.random() < 0.5 ? CYAN : MAGENTA
+    });
+  }
+
+  // ---------- camera ----------
+  var cam = [0, 0, 0];
+  var fwd = [0, 0, 1];
+  var right = [1, 0, 0];
+  var up = [0, 1, 0];
+  var target = [0, 2.2, 0];
+  var CAM_DIST = 9.0;
+  var CAM_HEIGHT = 3.4;
+
+  function norm(v) {
+    var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  }
+  function cross(a, b) {
+    return [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0]
+    ];
+  }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+  function updateCamera() {
+    cam[0] = CAM_DIST * Math.cos(app.camAngle);
+    cam[1] = CAM_HEIGHT;
+    cam[2] = CAM_DIST * Math.sin(app.camAngle);
+    fwd = norm([target[0] - cam[0], target[1] - cam[1], target[2] - cam[2]]);
+    right = norm(cross(fwd, [0, 1, 0]));
+    up = cross(right, fwd);
+  }
+
+  function project(p) {
+    var dx = p[0] - cam[0], dy = p[1] - cam[1], dz = p[2] - cam[2];
+    var cz = dx * fwd[0] + dy * fwd[1] + dz * fwd[2];
+    if (cz <= 0.15) return null;
+    var cx = dx * right[0] + dy * right[1] + dz * right[2];
+    var cy = dx * up[0] + dy * up[1] + dz * up[2];
+    return { x: W / 2 + cx * focal / cz, y: H / 2 - cy * focal / cz, z: cz };
+  }
+
+  var LIGHT = norm([0.4, 0.85, 0.5]);
+
+  // ---------- cached glow sprites (built once, drawn with drawImage) ----------
+  var glowCache = {};
+  function glowSprite(color) {
+    var sp = glowCache[color];
+    if (sp) return sp;
+    var S = 64;
+    var cv = document.createElement("canvas");
+    cv.width = S; cv.height = S;
+    var g2 = cv.getContext("2d");
+    var grad = g2.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    grad.addColorStop(0, shade(color, 1.0, 0.55));
+    grad.addColorStop(0.35, shade(color, 1.0, 0.22));
+    grad.addColorStop(1, shade(color, 1.0, 0));
+    g2.fillStyle = grad;
+    g2.fillRect(0, 0, S, S);
+    glowCache[color] = cv;
+    return cv;
+  }
+
+  // ---------- background (cached offscreen, redrawn only on resize) ----------
+  var bgCanvas = document.createElement("canvas");
+  var bgCtx = bgCanvas.getContext("2d");
+  function buildBackground() {
+    bgCanvas.width = W;
+    bgCanvas.height = H;
+    var g = bgCtx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.75);
+    g.addColorStop(0, "#0b1030");
+    g.addColorStop(0.55, "#060818");
+    g.addColorStop(1, "#02030a");
+    bgCtx.fillStyle = g;
+    bgCtx.fillRect(0, 0, W, H);
+  }
+  function drawBackground() {
+    ctx.drawImage(bgCanvas, 0, 0);
+  }
+
+  function drawStars() {
+    var t = app.time;
+    for (var i = 0; i < app.stars.length; i++) {
+      var s = app.stars[i];
+      var tw = s.base * (0.35 + 0.65 * Math.sin(t * s.freq + s.phase));
+      ctx.globalAlpha = Math.max(0.05, tw);
+      ctx.fillStyle = s.hue;
+      ctx.fillRect(s.x * W - s.r, s.y * H - s.r, s.r * 2, s.r * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- drawables ----------
+  var drawables = [];
+
+  function pushPoly(pts3, color, glow) {
+    var proj = [];
+    var sum = 0;
+    for (var i = 0; i < pts3.length; i++) {
+      var pr = project(pts3[i]);
+      if (!pr) return;
+      proj.push(pr);
+      sum += pr.z;
+    }
+    var depth = sum / pts3.length;
+    // flat shading from normal
+    var e1 = [pts3[1][0] - pts3[0][0], pts3[1][1] - pts3[0][1], pts3[1][2] - pts3[0][2]];
+    var e2 = [pts3[2][0] - pts3[0][0], pts3[2][1] - pts3[0][1], pts3[2][2] - pts3[0][2]];
+    var n = norm(cross(e1, e2));
+    var inten = 0.28 + 0.72 * Math.max(0, dot(n, LIGHT));
+    var fill = shade(color, inten, 0.82);
+    var edge = shade(color, 1.0, 0.9);
+    drawables.push({
+      depth: depth,
+      draw: function () {
+        ctx.beginPath();
+        ctx.moveTo(proj[0].x, proj[0].y);
+        for (var k = 1; k < proj.length; k++) ctx.lineTo(proj[k].x, proj[k].y);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        // cheap neon edge: wide low-alpha pass + thin bright pass, no shadowBlur
+        ctx.strokeStyle = shade(color, 1.0, 0.18);
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    });
+  }
+
+  function pushLine(a3, b3, color, width, glow) {
+    var pa = project(a3), pb = project(b3);
+    if (!pa || !pb) return;
+    var depth = (pa.z + pb.z) / 2;
+    var halo = shade(color, 1.0, 0.16);
+    drawables.push({
+      depth: depth,
+      draw: function () {
+        ctx.strokeStyle = halo;
+        ctx.lineWidth = width + 3;
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+    });
+  }
+
+  function pushPoint(p3, color, size, glow, alpha) {
+    var pr = project(p3);
+    if (!pr) return;
+    var s = size * focal / pr.z;
+    var sp = glowSprite(color);
+    var core = shade(color, 1.0, Math.min(1, alpha + 0.2));
+    drawables.push({
+      depth: pr.z,
+      draw: function () {
+        var d = Math.min(48, Math.max(4, s * 6));
+        ctx.drawImage(sp, pr.x - d / 2, pr.y - d / 2, d, d);
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, Math.max(0.6, s), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  // ---------- grid floor ----------
+  function buildGrid() {
+    var span = 16, step = 1;
+    var off = ((app.gridOffset % step) + step) % step;
+    // lines parallel to x (constant z) scroll forward
+    for (var i = 0; i <= span / step; i++) {
+      var z = -span / 2 + ((i * step + off) % span);
+      var col = (i % 2 === 0) ? CYAN : MAGENTA;
+      pushLine([-span / 2, 0, z], [span / 2, 0, z], col, 1, 6);
+    }
+    // lines parallel to z (constant x) stay put
+    for (var j = 0; j <= span / step; j++) {
+      var x = -span / 2 + j * step;
+      var col2 = (j % 2 === 0) ? MAGENTA : CYAN;
+      pushLine([x, 0, -span / 2], [x, 0, span / 2], col2, 1, 5);
+    }
+  }
+
+  // ---------- portal core + rings ----------
+  var vortexSprite = (function () {
+    var S = 128;
+    var cv = document.createElement("canvas");
+    cv.width = S; cv.height = S;
+    var g2 = cv.getContext("2d");
+    var grad = g2.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    grad.addColorStop(0, "rgba(0,240,255,0.85)");
+    grad.addColorStop(0.35, "rgba(138,92,255,0.50)");
+    grad.addColorStop(0.7, "rgba(255,43,214,0.22)");
+    grad.addColorStop(1, "rgba(255,43,214,0)");
+    g2.fillStyle = grad;
+    g2.fillRect(0, 0, S, S);
+    return cv;
+  })();
+
+  function buildPortal() {
+    var pr = project(PC);
+    if (pr) {
+      var rad = 1.7 * focal / pr.z;
+      var depth = pr.z;
+      drawables.push({
+        depth: depth,
+        draw: function () {
+          var pulse = 0.75 + 0.25 * Math.sin(app.time * 2.2);
+          var d = rad * pulse * 3.2;
+          ctx.drawImage(vortexSprite, pr.x - d / 2, pr.y - d / 2, d, d);
+          // bright small core
+          ctx.fillStyle = "rgba(180,250,255,0.85)";
+          ctx.beginPath();
+          ctx.arc(pr.x, pr.y, Math.max(1.5, rad * 0.12), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+    // two counter-rotating rings, billboarded to the camera so both stay visible
+    buildRing(1.5, app.ringA, CYAN);
+    buildRing(1.9, app.ringB, MAGENTA);
+  }
+
+  function buildRing(R, angle, color) {
+    var pr = project(PC);
+    if (!pr) return;
+    var rad = R * focal / pr.z;
+    var depth = pr.z;
+    var halo = shade(color, 1.0, 0.25);
+    drawables.push({
+      depth: depth,
+      draw: function () {
+        ctx.lineDashOffset = angle * rad;
+        ctx.strokeStyle = halo;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+    });
+  }
+
+  // ---------- crystals ----------
+  function buildCrystals() {
+    var t = app.time;
+    for (var i = 0; i < crystals.length; i++) {
+      var c = crystals[i];
+      var a = t * c.orbitSpeed + c.phase;
+      var cx = PC[0] + c.orbitR * Math.cos(a);
+      var cz = PC[2] + c.orbitR * Math.sin(a);
+      var cy = PC[1] + c.bob * Math.sin(t * 1.3 + c.phase);
+      var spin = t * c.spinSpeed;
+      var cs = Math.cos(spin), ss = Math.sin(spin);
+      var ct = Math.cos(spin * 0.7), st = Math.sin(spin * 0.7);
+      // rotate local octahedron verts
+      function rot(v) {
+        // spin around y
+        var x = v[0] * cs + v[2] * ss;
+        var z = -v[0] * ss + v[2] * cs;
+        var y = v[1];
+        // tilt around x
+        var y2 = y * ct - z * st;
+        var z2 = y * st + z * ct;
+        return [x + cx, y2 + cy, z2 + cz];
+      }
+      for (var k = 0; k < octTris.length; k++) {
+        var tri = octTris[k];
+        pushPoly([rot(tri[0]), rot(tri[1]), rot(tri[2])], c.color, 7);
+      }
+    }
+  }
+
+  // ---------- boxes ----------
+  function buildBoxes() {
+    for (var i = 0; i < boxes.length; i++) {
+      var f = boxes[i];
+      pushPoly(f.pts, f.color, 6);
+    }
+  }
+
+  // ---------- particles ----------
+  function buildParticles() {
+    var t = app.time;
+    for (var i = 0; i < app.particles.length; i++) {
+      var p = app.particles[i];
+      var y = 0.3 + ((t * p.vy + p.phase) % p.range);
+      var x = p.x0 + 0.25 * Math.sin(t * 1.5 + p.phase);
+      var z = p.z0;
+      p.y = y;
+      pushPoint([x, y, z], p.color, p.size, 8, 0.7);
+    }
+  }
+
+  // ---------- render ----------
+  var polyCount = 0;
+
+  function render() {
+    updateCamera();
+    drawBackground();
+    drawStars();
+
+    drawables.length = 0;
+    buildGrid();
+    buildBoxes();
+    buildPortal();
+    buildCrystals();
+    buildParticles();
+
+    // painter's algorithm: far to near
+    drawables.sort(function (a, b) { return b.depth - a.depth; });
+
+    polyCount = 0;
+    for (var i = 0; i < drawables.length; i++) {
+      drawables[i].draw();
+      polyCount++;
+    }
+  }
+
+  // ---------- main loop ----------
+  var last = performance.now();
+  var fpsAccum = 0, fpsFrames = 0, fpsTimer = 0;
+  var fpsEl = document.getElementById("fps");
+  var polysEl = document.getElementById("polys");
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = (now - last) / 1000;
+    last = now;
+    if (dt > 0.05) dt = 0.05;
+
+    if (!app.paused) {
+      app.time += dt * app.speed;
+      if (app.orbit) {
+        app.camAngle += dt * app.speed * 0.25;
+        app.gridOffset += dt * app.speed * 1.2;
+      }
+      app.ringA = app.time * 1.3;
+      app.ringB = -app.time * 0.9;
+      render();
+
+      fpsAccum += dt;
+      fpsFrames++;
+      fpsTimer += dt;
+      if (fpsTimer >= 0.5) {
+        var fps = fpsFrames / fpsAccum;
+        fpsEl.textContent = String(Math.round(fps));
+        polysEl.textContent = String(polyCount);
+        fpsAccum = 0; fpsFrames = 0; fpsTimer = 0;
+      }
+    }
+  }
+  resize();
+  requestAnimationFrame(frame);
+
+  // ---------- HUD controls ----------
+  var pauseBtn = document.getElementById("pauseBtn");
+  var orbitBtn = document.getElementById("orbitBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var speedInput = document.getElementById("speed");
+  var speedVal = document.getElementById("speedVal");
+
+  pauseBtn.addEventListener("click", function () {
+    app.paused = !app.paused;
+    pauseBtn.textContent = app.paused ? "Play" : "Pause";
+  });
+
+  orbitBtn.addEventListener("click", function () {
+    app.orbit = !app.orbit;
+    orbitBtn.textContent = app.orbit ? "Orbit ON" : "Orbit OFF";
+  });
+
+  resetBtn.addEventListener("click", function () {
+    app.paused = false;
+    app.orbit = true;
+    app.speed = 1;
+    app.time = START.time;
+    app.camAngle = START.camAngle;
+    app.gridOffset = START.gridOffset;
+    app.ringA = 0;
+    app.ringB = 0;
+    speedInput.value = "1";
+    speedVal.textContent = "1.0x";
+    pauseBtn.textContent = "Pause";
+    orbitBtn.textContent = "Orbit ON";
+  });
+
+  speedInput.addEventListener("input", function () {
+    app.speed = Number(speedInput.value);
+    speedVal.textContent = app.speed.toFixed(1) + "x";
+  });
+
+})();
+</script>
+</body>
+</html>
